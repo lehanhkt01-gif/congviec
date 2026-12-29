@@ -4,25 +4,10 @@ import {
   LockWindowMode,
   PrismaClient,
   Role,
-  TaskStatus,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
-
-/**
- * Returns a Date adjusted by dayOffset relative to current UTC+7 business day.
- */
-function vnDateAt(dayOffset: number, hour: number, minute: number, second = 0): Date {
-  const now = new Date();
-  const vnOffsetMs = 7 * 60 * 60 * 1000;
-  const vnNow = new Date(now.getTime() + vnOffsetMs);
-  const year = vnNow.getUTCFullYear();
-  const month = vnNow.getUTCMonth();
-  const day = vnNow.getUTCDate() + dayOffset;
-  const utcMs = Date.UTC(year, month, day, hour, minute, second, 0) - vnOffsetMs;
-  return new Date(utcMs);
-}
 
 async function main() {
   const defaultPasswordHash = await bcrypt.hash("EaSup@2026", 10);
@@ -792,153 +777,21 @@ async function main() {
     },
   });
 
-  // 4. Seed sample Tasks across multiple statuses
-  const execId = userMap.get("lehanhkt01@gmail.com")!;
-  const deputy1Id = userMap.get("nguyenthimien3@gmail.com")!;
-  const staff1Id = userMap.get("quachtuandctdv@gmail.com")!;
-  const staff2Id = userMap.get("huuchien22383@gmail.com")!;
-  const staff3Id = userMap.get("ngohongxuan81@gmail.com")!;
-  const staff4Id = userMap.get("cuong0989249086@gmail.com")!;
-  const staff5Id = userMap.get("violetvatoi@gmail.com")!;
-
-  const sampleTasks = [
-    {
-      code: "CV-2026-0001",
-      title: "Họp giao ban Thường trực Ủy ban MTTQ xã đầu tuần",
-      description: "Chuẩn bị tài liệu và ghi biên bản họp giao ban tuần.",
-      catalogId: catalogMap.get("CV-03")!,
-      assigneeId: staff1Id,
-      creatorId: execId,
-      approverId: execId,
-      scheduledDate: vnDateAt(1, 0, 0, 0),
-      startAt: vnDateAt(1, 8, 0, 0),
-      dueAt: vnDateAt(1, 11, 30, 0),
-      resultLockAt: vnDateAt(2, 23, 59, 59),
-      complexity: Complexity.EASY,
-      hourType: HourType.MEETING,
-      estimatedMinutes: 90,
-      status: TaskStatus.SCHEDULED,
-    },
-    {
-      code: "CV-2026-0002",
-      title: "Rà soát danh sách hộ nghèo nhận hỗ trợ nhà Đại đoàn kết",
-      description: "Tổng hợp hồ sơ xác minh thực tế từ 10 thôn/buôn.",
-      catalogId: catalogMap.get("CV-09")!,
-      assigneeId: staff4Id,
-      creatorId: deputy1Id,
-      approverId: deputy1Id,
-      scheduledDate: vnDateAt(0, 0, 0, 0),
-      startAt: vnDateAt(0, 7, 30, 0),
-      dueAt: vnDateAt(0, 17, 0, 0),
-      resultLockAt: vnDateAt(1, 23, 59, 59),
-      complexity: Complexity.HARD,
-      hourType: HourType.PRODUCT,
-      estimatedMinutes: 180,
-      status: TaskStatus.IN_PROGRESS,
-    },
-    {
-      code: "CV-2026-0003",
-      title: "Tổng hợp báo cáo dư luận xã hội tháng",
-      description: "Hoàn thiện báo cáo gửi Ban Thường trực MTTQ tỉnh.",
-      catalogId: catalogMap.get("CV-22")!,
-      assigneeId: staff2Id,
-      creatorId: execId,
-      approverId: execId,
-      scheduledDate: vnDateAt(-1, 0, 0, 0),
-      startAt: vnDateAt(-1, 8, 0, 0),
-      dueAt: vnDateAt(-1, 17, 0, 0),
-      resultLockAt: vnDateAt(0, 23, 59, 59),
-      submittedAt: vnDateAt(-1, 16, 30, 0),
-      isDefinitionLocked: true,
-      complexity: Complexity.HARD,
-      hourType: HourType.PRODUCT,
-      estimatedMinutes: 180,
-      actualMinutes: 170,
-      status: TaskStatus.PENDING_REVIEW,
-      resultSummary: "Đã tổng hợp đầy đủ 20/20 thôn, buôn và gửi dự thảo báo cáo.",
-    },
-    {
-      code: "CV-2026-0004",
-      title: "Hoàn thành báo cáo tài chính, văn thư lưu trữ định kỳ",
-      description: "Phân loại văn bản đến/đi và đối chiếu chứng từ kế toán.",
-      catalogId: catalogMap.get("CV-35")!,
-      assigneeId: staff5Id,
-      creatorId: staff5Id,
-      approverId: deputy1Id,
-      scheduledDate: vnDateAt(-3, 0, 0, 0),
-      startAt: vnDateAt(-3, 8, 0, 0),
-      dueAt: vnDateAt(-3, 17, 0, 0),
-      resultLockAt: vnDateAt(-2, 23, 59, 59),
-      submittedAt: vnDateAt(-3, 15, 0, 0),
-      completedAt: vnDateAt(-3, 16, 0, 0),
-      isDefinitionLocked: true,
-      isResultLocked: true,
-      complexity: Complexity.EASY,
-      hourType: HourType.PRODUCT,
-      estimatedMinutes: 60,
-      actualMinutes: 55,
-      status: TaskStatus.COMPLETED,
-      resultSummary: "Đã số hóa và lưu trữ 24 chứng từ, văn bản đúng quy trình.",
-    },
-    {
-      code: "CV-2026-0005",
-      title: "Nộp báo cáo kết quả tuyên truyền NTM (Quá hạn)",
-      description: "Tổng hợp số liệu tuyên truyền tại các thôn buôn.",
-      catalogId: catalogMap.get("CV-12")!,
-      assigneeId: staff3Id,
-      creatorId: deputy1Id,
-      approverId: deputy1Id,
-      scheduledDate: vnDateAt(-4, 0, 0, 0),
-      startAt: vnDateAt(-4, 8, 0, 0),
-      dueAt: vnDateAt(-4, 17, 0, 0),
-      resultLockAt: vnDateAt(-3, 23, 59, 59),
-      submittedAt: vnDateAt(-4, 19, 15, 0),
-      completedAt: vnDateAt(-3, 9, 0, 0),
-      overdueMinutes: 135,
-      isDefinitionLocked: true,
-      isResultLocked: true,
-      complexity: Complexity.NORMAL,
-      hourType: HourType.PRODUCT,
-      estimatedMinutes: 150,
-      actualMinutes: 180,
-      status: TaskStatus.COMPLETED_OVERDUE,
-      kpiPenaltyPercent: 10,
-      resultSummary: "Hoàn thành trễ 2 giờ 15 phút do chờ số liệu thôn 5.",
-    },
-    {
-      code: "CV-2026-0006",
-      title: "Kiểm tra sổ sách Ban Giám sát đầu tư cộng đồng (Chưa hoàn thành quá hạn)",
-      description: "Kiểm tra định kỳ công trình đường giao thông nông thôn.",
-      catalogId: catalogMap.get("CV-17")!,
-      assigneeId: staff1Id,
-      creatorId: execId,
-      approverId: execId,
-      scheduledDate: vnDateAt(-5, 0, 0, 0),
-      startAt: vnDateAt(-5, 8, 0, 0),
-      dueAt: vnDateAt(-5, 17, 0, 0),
-      resultLockAt: vnDateAt(-4, 23, 59, 59),
-      overdueMinutes: 1440,
-      isDefinitionLocked: true,
-      isResultLocked: true,
-      complexity: Complexity.NORMAL,
-      hourType: HourType.PRODUCT,
-      estimatedMinutes: 120,
-      status: TaskStatus.INCOMPLETE_OVERDUE,
-      kpiPenaltyPercent: 30,
-      reviewNote: "Hệ thống tự động chốt quá hạn lúc 00:01 UTC+7.",
-    },
+  // 4. Clean up any legacy sample tasks so production starts with real staff input only
+  const legacySampleCodes = [
+    "CV-2026-0001",
+    "CV-2026-0002",
+    "CV-2026-0003",
+    "CV-2026-0004",
+    "CV-2026-0005",
+    "CV-2026-0006",
   ];
-
-  for (const t of sampleTasks) {
-    await prisma.task.upsert({
-      where: { code: t.code },
-      update: {},
-      create: t,
-    });
-  }
+  await prisma.task.deleteMany({
+    where: { code: { in: legacySampleCodes } },
+  });
 
   console.log(
-    `Seeded ${usersSeed.length} users, ${catalogSeed.length} VTVL catalog items, and ${sampleTasks.length} sample tasks.`
+    `Seeded ${usersSeed.length} users (${userMap.size} mapped), ${catalogSeed.length} VTVL catalog items (${catalogMap.size} mapped), with 0 sample tasks.`
   );
 }
 

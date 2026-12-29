@@ -552,7 +552,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Desktop 2-Column Grid */}
-      <div className="hidden gap-5 md:grid md:grid-cols-1 lg:grid-cols-2">
+      <div className="hidden items-start gap-5 md:grid md:grid-cols-1 lg:grid-cols-2">
         <StaffProgressBlock
           items={filteredStaffProgress}
           loading={loading}
@@ -569,7 +569,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Blocks 4 & 5: Hour Breakdown + Overdue Radar */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <HourBreakdownBlock
           data={data?.hourBreakdown}
           loading={loading}
