@@ -28,6 +28,16 @@ export async function GET(req: NextRequest) {
     const cycle = (searchParams.get("cycle") as EaSupCutoffCycle | null) ?? "NONE";
     const customFrom = searchParams.get("from") ?? undefined;
     const customTo = searchParams.get("to") ?? undefined;
+    const assigneeIdsParam = searchParams.get("assigneeIds");
+    const requestedAssigneeIds =
+      effectiveMode === "agency" && assigneeIdsParam !== null
+        ? assigneeIdsParam === "none"
+          ? []
+          : assigneeIdsParam
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+        : null;
 
     const range = resolveReportPeriodRange({
       period,
@@ -38,7 +48,11 @@ export async function GET(req: NextRequest) {
 
     const baseScope = buildTaskWhereScope(user);
     const modeScope: Prisma.TaskWhereInput =
-      effectiveMode === "personal" ? { assigneeId: user.id } : baseScope;
+      effectiveMode === "personal"
+        ? { assigneeId: user.id }
+        : requestedAssigneeIds !== null
+          ? { AND: [baseScope, { assigneeId: { in: requestedAssigneeIds } }] }
+          : baseScope;
 
     const tasks = await prisma.task.findMany({
       where: {
@@ -112,7 +126,12 @@ export async function GET(req: NextRequest) {
     };
 
     // 2. staffProgress (with drill-down metrics)
-    const staffProgress = users.map((u) => {
+    const filteredUsers =
+      requestedAssigneeIds !== null
+        ? users.filter((u) => requestedAssigneeIds.includes(u.id))
+        : users;
+
+    const staffProgress = filteredUsers.map((u) => {
       const userTasks = tasks.filter((t) => t.assigneeId === u.id);
       const userKpi = calculateUserKpiSummary(u.id, userTasks);
       const completedTasks =
@@ -296,6 +315,7 @@ export async function GET(req: NextRequest) {
       overdueRadar,
       futureTasks,
       pendingReviewTasks,
+      staffOptions: users.map((u) => ({ id: u.id, name: u.name })),
       periodInfo,
     });
   } catch (error) {

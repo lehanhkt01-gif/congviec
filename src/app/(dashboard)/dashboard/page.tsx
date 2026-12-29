@@ -150,6 +150,12 @@ export default function DashboardPage() {
         params.set("from", fromDate);
         params.set("to", toDate);
       }
+      if (mode === "agency" && selectedStaffIds !== null) {
+        params.set(
+          "assigneeIds",
+          selectedStaffIds.length > 0 ? selectedStaffIds.join(",") : "none"
+        );
+      }
       const res = await fetch(`/api/dashboard?${params.toString()}`, {
         cache: "no-store",
       });
@@ -170,7 +176,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [mode, period, fromDate, toDate]);
+  }, [mode, period, fromDate, toDate, selectedStaffIds]);
 
   useEffect(() => {
     if (!modeReady) return;
@@ -179,7 +185,9 @@ export default function DashboardPage() {
 
   const isGuest = role === "GUEST";
 
-  const allStaffList = data?.staffProgress ?? [];
+  const allStaffList =
+    data?.staffOptions ??
+    (data?.staffProgress ?? []).map((s) => ({ id: s.userId, name: s.name }));
   const filteredStaffProgress =
     selectedStaffIds === null
       ? data?.staffProgress
@@ -194,7 +202,7 @@ export default function DashboardPage() {
         );
 
   function toggleStaffSelection(userId: string) {
-    const allIds = allStaffList.map((s) => s.userId);
+    const allIds = allStaffList.map((s) => s.id);
     const current = selectedStaffIds === null ? allIds : selectedStaffIds;
     const exists = current.includes(userId);
     const next = exists
@@ -454,10 +462,10 @@ export default function DashboardPage() {
               {allStaffList.map((staff) => {
                 const checked =
                   selectedStaffIds === null ||
-                  selectedStaffIds.includes(staff.userId);
+                  selectedStaffIds.includes(staff.id);
                 return (
                   <label
-                    key={staff.userId}
+                    key={staff.id}
                     className={`flex min-h-[38px] cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
                       checked
                         ? "border-accent/40 bg-surface-card"
@@ -467,7 +475,7 @@ export default function DashboardPage() {
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() => toggleStaffSelection(staff.userId)}
+                      onChange={() => toggleStaffSelection(staff.id)}
                       className="h-4 w-4 shrink-0 accent-accent"
                     />
                     <span className="truncate font-semibold text-stone-900">

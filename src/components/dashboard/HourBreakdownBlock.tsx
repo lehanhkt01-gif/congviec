@@ -49,7 +49,7 @@ export function HourBreakdownBlock({
             {/* Stacked Ratio Bar */}
             <div className="flex h-5 w-full overflow-hidden rounded-lg border border-stone-200 bg-surface-muted">
               <div
-                className="flex items-center justify-center bg-stone-900 text-[10px] font-bold text-white transition-all"
+                className="flex items-center justify-center bg-purple-600 text-[10px] font-bold text-white transition-all"
                 style={{ width: `${data.productPercent}%` }}
                 title={`Giờ sản phẩm: ${data.productPercent.toFixed(1)}%`}
               >
@@ -58,7 +58,7 @@ export function HourBreakdownBlock({
                   : ""}
               </div>
               <div
-                className="flex items-center justify-center bg-accent text-[10px] font-bold text-white transition-all"
+                className="flex items-center justify-center bg-[#0F2942] text-[10px] font-bold text-white transition-all"
                 style={{ width: `${data.meetingPercent}%` }}
                 title={`Giờ họp: ${data.meetingPercent.toFixed(1)}%`}
               >
@@ -72,12 +72,12 @@ export function HourBreakdownBlock({
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-stone-200 bg-surface-warm p-3">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-stone-900" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-purple-600" />
                   <span className="text-xs font-semibold text-stone-700">
                     Sản phẩm (PRODUCT)
                   </span>
                 </div>
-                <p className="mt-1.5 text-lg font-extrabold text-stone-900">
+                <p className="mt-1.5 text-lg font-extrabold text-purple-700">
                   {data.productHours.toFixed(1)} giờ
                 </p>
                 <p className="text-[11px] text-stone-500">
@@ -87,12 +87,12 @@ export function HourBreakdownBlock({
 
               <div className="rounded-lg border border-stone-200 bg-surface-warm p-3">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-accent" />
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0F2942]" />
                   <span className="text-xs font-semibold text-stone-700">
                     Họp / Điều hành (MEETING)
                   </span>
                 </div>
-                <p className="mt-1.5 text-lg font-extrabold text-accent">
+                <p className="mt-1.5 text-lg font-extrabold text-[#0F2942]">
                   {data.meetingHours.toFixed(1)} giờ
                 </p>
                 <p className="text-[11px] text-stone-500">

@@ -205,4 +205,5 @@ export interface DashboardResponse {
   overdueRadar: OverdueRadarItem[];
   futureTasks: TaskItem[];
   pendingReviewTasks?: TaskItem[];
+  staffOptions?: Array<{ id: string; name: string }>;
 }
