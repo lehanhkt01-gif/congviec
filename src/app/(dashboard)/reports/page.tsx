@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/Button";
 import { StateContainer } from "@/components/ui/StateContainer";
 
 const PERIODS: { value: ReportPeriod; label: string; desc: string }[] = [
-  { value: "day", label: "Báo cáo Ngày", desc: "Trong ngày hiện tại (UTC+7)" },
+  { value: "day", label: "Báo cáo Ngày", desc: "Trong ngày hiện tại" },
   { value: "week", label: "Báo cáo Tuần", desc: "Từ Thứ 2 đến Chủ nhật" },
   { value: "month", label: "Báo cáo Tháng", desc: "Tháng dương lịch hiện tại" },
   { value: "year", label: "Báo cáo Năm", desc: "Cả năm công tác hiện tại" },

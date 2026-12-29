@@ -327,7 +327,7 @@ export default function NewTaskPage() {
                   aria-hidden="true"
                 />
                 <h2 className="text-sm font-bold text-stone-900 sm:text-base">
-                  Thông tin nhiệm vụ (UTC+7)
+                  Thông tin nhiệm vụ
                 </h2>
               </div>
 

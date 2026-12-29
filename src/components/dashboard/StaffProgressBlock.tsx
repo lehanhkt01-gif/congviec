@@ -85,7 +85,7 @@ export function StaffProgressBlock({
               <div className="space-y-1">
                 <div className="h-2 w-full overflow-hidden rounded-full bg-stone-200">
                   <div
-                    className="h-full rounded-full bg-stone-900 transition-all"
+                    className="h-full rounded-full bg-blue-600 transition-all"
                     style={{
                       width: `${Math.min(100, Math.max(0, staff.completionRate))}%`,
                     }}

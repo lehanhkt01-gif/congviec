@@ -7,17 +7,13 @@ import { signOut } from "next-auth/react";
 import {
   BarChart3,
   ClipboardList,
-  Eye,
   FileSpreadsheet,
   LogOut,
   Plus,
   PlusCircle,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import type { UserProfile } from "@/components/types";
-import { getRoleLabel } from "@/components/utils/time";
-import { Badge } from "@/components/ui/Badge";
 
 export interface DashboardShellProps {
   children: React.ReactNode;
@@ -195,16 +191,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
                     {user.position}
                   </p>
                 </div>
-                <Badge tone={isGuest ? "accent" : "neutral"}>
-                  {isGuest ? (
-                    <Eye className="h-3 w-3" aria-hidden="true" />
-                  ) : (
-                    <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                  )}
-                  <span className="max-w-[84px] truncate sm:max-w-none">
-                    {getRoleLabel(user.role)}
-                  </span>
-                </Badge>
                 <button
                   type="button"
                   onClick={handleSignOut}

@@ -223,7 +223,7 @@ export default function DashboardPage() {
           <p className="text-xs text-stone-600">
             {data?.range?.label
               ? `Kỳ báo cáo: ${data.range.label}`
-              : "Theo dõi tiến độ thời gian thực (UTC+7)"}
+              : "Theo dõi tiến độ thời gian thực"}
           </p>
         </div>
 
