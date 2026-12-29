@@ -93,8 +93,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
     },
     {
       href: "/tasks/new",
-      label: "Đăng ký / Giao",
-      mobileLabel: "Giao việc",
+      label: "Thêm việc",
+      mobileLabel: "Thêm việc",
       icon: PlusCircle,
       visible: !isGuest,
       isFloating: true,

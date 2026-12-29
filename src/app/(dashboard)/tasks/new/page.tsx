@@ -13,7 +13,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Send,
-  X,
   Zap,
 } from "lucide-react";
 import type {
@@ -322,26 +321,14 @@ export default function NewTaskPage() {
                 showCatalogPanel ? "lg:col-span-8" : "lg:col-span-12"
               }`}
             >
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
-                <div className="flex items-center gap-2">
-                  <BookOpenCheck
-                    className="h-4 w-4 text-accent"
-                    aria-hidden="true"
-                  />
-                  <h2 className="text-sm font-bold text-stone-900 sm:text-base">
-                    Thông tin nhiệm vụ (UTC+7)
-                  </h2>
-                </div>
-                {selectedCatalogId ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCatalogId("")}
-                    className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-surface-warm px-2 py-1 text-[11px] font-semibold text-stone-700 hover:border-stone-400"
-                  >
-                    <X className="h-3 w-3" />
-                    Bỏ gắn mẫu VTVL
-                  </button>
-                ) : null}
+              <div className="mb-4 flex items-center gap-2 border-b border-stone-200 pb-3">
+                <BookOpenCheck
+                  className="h-4 w-4 text-accent"
+                  aria-hidden="true"
+                />
+                <h2 className="text-sm font-bold text-stone-900 sm:text-base">
+                  Thông tin nhiệm vụ (UTC+7)
+                </h2>
               </div>
 
               {submitError ? (

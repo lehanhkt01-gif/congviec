@@ -267,7 +267,7 @@ export default function DashboardPage() {
                 size="sm"
                 icon={<PlusCircle className="h-3.5 w-3.5" />}
               >
-                Đăng ký / Giao việc
+                Thêm việc
               </Button>
             </Link>
           ) : null}
