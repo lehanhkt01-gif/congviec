@@ -7,7 +7,6 @@ import {
   Edit3,
   Lock,
   PlusCircle,
-  RefreshCw,
   Search,
   Send,
   Trash2,
@@ -56,6 +55,8 @@ export default function TasksPage() {
   const [modeReady, setModeReady] = useState<boolean>(false);
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [statusFilter, setStatusFilter] = useState<"ALL" | TaskStatus>("ALL");
+  const [assigneeFilter, setAssigneeFilter] = useState<string>("ALL");
+  const [staffList, setStaffList] = useState<UserProfile[]>([]);
   const [search, setSearch] = useState("");
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -84,6 +85,18 @@ export default function TasksPage() {
       .then((payload) => {
         if (payload?.user) {
           setMe(payload.user);
+          if (payload.user.role !== "GUEST") {
+            fetch("/api/users", { cache: "no-store" })
+              .then((r) => (r.ok ? r.json() : null))
+              .then((uJson) => {
+                if (Array.isArray(uJson?.users)) {
+                  setStaffList(
+                    uJson.users.filter((u: UserProfile) => u.role !== "GUEST")
+                  );
+                }
+              })
+              .catch(() => {});
+          }
         }
       })
       .catch(() => {});
@@ -133,6 +146,9 @@ export default function TasksPage() {
   const isLeader = me?.role === "EXECUTIVE" || me?.role === "DEPUTY";
 
   const filteredTasks = tasks.filter((t) => {
+    if (assigneeFilter !== "ALL" && t.assigneeId !== assigneeFilter) {
+      return false;
+    }
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -181,17 +197,6 @@ export default function TasksPage() {
             </button>
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={fetchTasks}
-            loading={loading}
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            className="min-h-[40px] w-full sm:min-h-[36px] sm:w-auto"
-          >
-            Làm mới
-          </Button>
-
           {!isGuest ? (
             <Link href="/tasks/new" className="hidden sm:inline-block">
               <Button
@@ -223,6 +228,22 @@ export default function TasksPage() {
               className="min-h-[40px] w-full rounded-lg border border-stone-300 bg-surface-warm pl-9 pr-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
             />
           </div>
+
+          {!isGuest && staffList.length > 0 ? (
+            <select
+              aria-label="Lọc danh sách cán bộ"
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+              className="min-h-[40px] max-w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-800 focus:border-accent focus:outline-none sm:max-w-[230px]"
+            >
+              <option value="ALL">Tất cả cán bộ ({staffList.length})</option>
+              {staffList.map((staff) => (
+                <option key={staff.id} value={staff.id}>
+                  {staff.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
 
           <select
             aria-label="Kỳ thời gian"
