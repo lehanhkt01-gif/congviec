@@ -60,7 +60,10 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     const user = await requireSession();
     const { id } = await context.params;
 
-    const existing = await prisma.task.findUnique({ where: { id } });
+    const existing = await prisma.task.findUnique({
+      where: { id },
+      include: { assignee: { select: { orgCode: true } } },
+    });
     if (!existing) {
       return NextResponse.json(
         { error: "Không tìm thấy nhiệm vụ." },
@@ -68,7 +71,12 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
-    if (!canEditTaskDefinition(user, existing)) {
+    if (
+      !canEditTaskDefinition(user, {
+        ...existing,
+        assigneeOrgCode: existing.assignee?.orgCode ?? null,
+      })
+    ) {
       throw new RbacError(
         403,
         "Bạn không có quyền sửa thông tin gốc của nhiệm vụ này."
@@ -180,7 +188,10 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
     const user = await requireSession();
     const { id } = await context.params;
 
-    const existing = await prisma.task.findUnique({ where: { id } });
+    const existing = await prisma.task.findUnique({
+      where: { id },
+      include: { assignee: { select: { orgCode: true } } },
+    });
     if (!existing) {
       return NextResponse.json(
         { error: "Không tìm thấy nhiệm vụ." },
@@ -188,7 +199,12 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
       );
     }
 
-    if (!canEditTaskDefinition(user, existing)) {
+    if (
+      !canEditTaskDefinition(user, {
+        ...existing,
+        assigneeOrgCode: existing.assignee?.orgCode ?? null,
+      })
+    ) {
       throw new RbacError(403, "Bạn không có quyền xóa nhiệm vụ này.");
     }
 

@@ -288,10 +288,17 @@ export default function TasksPage() {
               task.status
             );
 
+            const canDeputyManage =
+              me?.role === "DEPUTY" &&
+              (me?.id === task.creatorId ||
+                me?.id === task.assigneeId ||
+                Boolean(me?.permissions?.canManageStaffTasks));
+
             const canEditDef =
               !isGuest &&
               !defLocked &&
-              (isLeader ||
+              (me?.role === "EXECUTIVE" ||
+                canDeputyManage ||
                 (me?.id === task.creatorId && me?.id === task.assigneeId));
 
             const canSubmit =

@@ -39,6 +39,7 @@ export const DEFAULT_DEPUTY_PERMISSIONS: DeputyPermissions = {
   canApprove: true,
   canExportReport: true,
   canAssignAll: false,
+  canManageStaffTasks: false,
 };
 
 export function getOrgLabel(orgCode?: string | null): string {
@@ -78,5 +79,6 @@ export function summarizeDeputyPermissions(
   if (perms.canApprove) tags.push("Duyệt việc");
   if (perms.canExportReport) tags.push("Xuất báo cáo");
   if (perms.canAssignAll) tags.push("Giao việc toàn CQ");
+  if (perms.canManageStaffTasks) tags.push("Sửa/thêm/bớt việc CB");
   return tags;
 }

@@ -6,6 +6,7 @@ export interface DeputyPermissions {
   canApprove: boolean;
   canExportReport: boolean;
   canAssignAll: boolean;
+  canManageStaffTasks?: boolean;
 }
 
 export interface SessionUser {
@@ -140,25 +141,79 @@ export function canViewTask(
 
 /**
  * Checks whether the user may edit or delete original task metadata.
- * Enforces GUEST read-only 100% and respects hard definition lock.
+ * Enforces GUEST read-only 100%, respects hard definition lock, and checks DEPUTY permissions.
  */
 export function canEditTaskDefinition(
-  user: Pick<SessionUser, "id" | "role">,
+  user: Pick<SessionUser, "id" | "role" | "orgCode" | "permissions">,
   task: {
     assigneeId: string;
     creatorId: string;
     isDefinitionLocked?: boolean;
+    assigneeOrgCode?: string | null;
   }
 ): boolean {
   if (user.role === Role.GUEST || task.isDefinitionLocked) {
     return false;
   }
 
-  if (user.role === Role.EXECUTIVE || user.role === Role.DEPUTY) {
+  if (user.role === Role.EXECUTIVE) {
+    return true;
+  }
+
+  if (user.role === Role.DEPUTY) {
+    if (task.creatorId === user.id || task.assigneeId === user.id) {
+      return true;
+    }
+    const perms = user.permissions;
+    if (!perms?.canManageStaffTasks) {
+      return false;
+    }
+    if (
+      perms.scope === "ORG" &&
+      task.assigneeOrgCode &&
+      user.orgCode &&
+      task.assigneeOrgCode !== user.orgCode
+    ) {
+      return false;
+    }
     return true;
   }
 
   return task.creatorId === user.id && task.assigneeId === user.id;
+}
+
+/**
+ * Checks whether the user may create/assign a task to a target assignee.
+ */
+export function canAssignTaskToUser(
+  user: Pick<SessionUser, "id" | "role" | "orgCode" | "permissions">,
+  targetUser: { id: string; orgCode?: string | null }
+): boolean {
+  if (user.role === Role.GUEST) {
+    return false;
+  }
+  if (user.role === Role.EXECUTIVE) {
+    return true;
+  }
+  if (targetUser.id === user.id) {
+    return true;
+  }
+  if (user.role === Role.DEPUTY) {
+    const perms = user.permissions;
+    if (!perms?.canAssignAll && !perms?.canManageStaffTasks) {
+      return false;
+    }
+    if (
+      perms.scope === "ORG" &&
+      targetUser.orgCode &&
+      user.orgCode &&
+      targetUser.orgCode !== user.orgCode
+    ) {
+      return false;
+    }
+    return true;
+  }
+  return false;
 }
 
 /**

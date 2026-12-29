@@ -604,6 +604,12 @@ const demoSettings = [
     description: "Cơ chế tính cửa sổ cập nhật kết quả T+1",
     updatedAt: vnDateAt(-30, 8, 0),
   },
+  {
+    key: "AUTO_APPROVE_SELF_REGISTERED",
+    value: "false",
+    description: "Tự động phê duyệt công việc do cán bộ tự đăng ký",
+    updatedAt: vnDateAt(-30, 8, 0),
+  },
 ];
 
 function matchWhere(item: Record<string, unknown>, where?: Record<string, unknown>): boolean {
@@ -753,6 +759,34 @@ export function createDemoPrismaClient() {
       findUnique: async ({ where }: { where: { key: string } }) => {
         return demoSettings.find((s) => s.key === where.key) ?? null;
       },
+      upsert: async ({
+        where,
+        update,
+        create,
+      }: {
+        where: { key: string };
+        update: { value: string; description?: string };
+        create: { key: string; value: string; description?: string };
+      }) => {
+        const idx = demoSettings.findIndex((s) => s.key === where.key);
+        if (idx !== -1) {
+          demoSettings[idx] = {
+            ...demoSettings[idx],
+            value: update.value,
+            description: update.description ?? demoSettings[idx].description,
+            updatedAt: new Date(),
+          };
+          return demoSettings[idx];
+        }
+        const created = {
+          key: create.key,
+          value: create.value,
+          description: create.description ?? "",
+          updatedAt: new Date(),
+        };
+        demoSettings.push(created);
+        return created;
+      },
     },
     task: {
       findMany: async ({
@@ -850,6 +884,20 @@ export function createDemoPrismaClient() {
         };
         demoEvidences.push(item);
         return item;
+      },
+      createMany: async ({ data }: { data: Array<{ taskId: string; uploaderId: string; fileName: string; fileUrl: string; note?: string | null }> }) => {
+        for (const d of data) {
+          demoEvidences.push({
+            id: `ev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            taskId: d.taskId,
+            uploaderId: d.uploaderId,
+            fileName: d.fileName,
+            fileUrl: d.fileUrl,
+            note: d.note ?? null,
+            createdAt: new Date(),
+          });
+        }
+        return { count: data.length };
       },
     },
     auditLog: {

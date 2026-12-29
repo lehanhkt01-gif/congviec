@@ -11,6 +11,7 @@ import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/auth";
 import {
   buildTaskWhereScope,
+  canAssignTaskToUser,
   RbacError,
   requireRole,
   requireSession,
@@ -136,12 +137,19 @@ export async function POST(req: NextRequest) {
 
     const assignee = await prisma.user.findUnique({
       where: { id: requestedAssigneeId },
-      select: { id: true, isActive: true },
+      select: { id: true, isActive: true, orgCode: true },
     });
     if (!assignee || !assignee.isActive) {
       return NextResponse.json(
         { error: "Người thực hiện không tồn tại hoặc đã bị khóa." },
         { status: 400 }
+      );
+    }
+
+    if (!canAssignTaskToUser(user, assignee)) {
+      throw new RbacError(
+        403,
+        "Bạn chưa được Thủ trưởng phân quyền thêm/giao việc cho cán bộ này."
       );
     }
 

@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/auth";
 import { canSubmitResult, RbacError, requireSession } from "@/lib/rbac";
-import { assertResultEditable } from "@/lib/time-guard";
+import {
+  assertResultEditable,
+  calculateOverdueMinutes,
+} from "@/lib/time-guard";
 import { handleApiError } from "@/app/api/_lib/response";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -48,6 +51,23 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     const evidencesInput = Array.isArray(body.evidences) ? body.evidences : [];
 
+    const autoApproveSetting = await prisma.systemSetting.findUnique({
+      where: { key: "AUTO_APPROVE_SELF_REGISTERED" },
+    });
+    const isSelfRegistered = task.creatorId === task.assigneeId;
+    const shouldAutoApprove =
+      autoApproveSetting?.value === "true" && isSelfRegistered;
+
+    const overdueMinutes = shouldAutoApprove
+      ? calculateOverdueMinutes(task.dueAt, now, 0)
+      : task.overdueMinutes;
+    const isOverdue = overdueMinutes > 0;
+    const nextStatus = shouldAutoApprove
+      ? isOverdue
+        ? TaskStatus.COMPLETED_OVERDUE
+        : TaskStatus.COMPLETED
+      : TaskStatus.PENDING_REVIEW;
+
     const updated = await prisma.$transaction(async (tx) => {
       if (evidencesInput.length > 0) {
         await tx.taskEvidence.createMany({
@@ -73,7 +93,18 @@ export async function POST(req: NextRequest, context: RouteContext) {
           resultSummary,
           actualMinutes,
           submittedAt: now,
-          status: TaskStatus.PENDING_REVIEW,
+          status: nextStatus,
+          ...(shouldAutoApprove
+            ? {
+                completedAt: now,
+                overdueMinutes,
+                kpiPenaltyPercent: isOverdue ? 25 : 0,
+                isDefinitionLocked: true,
+                isResultLocked: true,
+                reviewNote:
+                  "Tự động phê duyệt (chế độ Thủ trưởng bật cho công việc cán bộ tự đăng ký).",
+              }
+            : {}),
         },
         include: { evidences: true },
       });
@@ -81,7 +112,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
       await tx.auditLog.create({
         data: {
           actorId: user.id,
-          action: "SUBMIT_TASK_RESULT",
+          action: shouldAutoApprove
+            ? "AUTO_APPROVE_SELF_REGISTERED_TASK"
+            : "SUBMIT_TASK_RESULT",
           entityType: "Task",
           entityId: id,
           details: {
@@ -89,6 +122,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
             submittedAt: now.toISOString(),
             actualMinutes,
             evidenceCount: evidencesInput.length,
+            autoApproved: shouldAutoApprove,
+            status: nextStatus,
           },
         },
       });

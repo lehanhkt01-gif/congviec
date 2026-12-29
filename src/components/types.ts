@@ -38,6 +38,7 @@ export interface DeputyPermissions {
   canApprove: boolean;
   canExportReport: boolean;
   canAssignAll: boolean;
+  canManageStaffTasks?: boolean;
 }
 
 export interface UserProfile {

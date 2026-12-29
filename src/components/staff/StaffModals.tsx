@@ -513,6 +513,28 @@ export function DeputyPermissionsModal({
               className="h-5 w-5 shrink-0 accent-accent"
             />
           </label>
+
+          <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-lg border border-stone-200 bg-surface-card px-3.5 py-2.5 hover:bg-surface-warm">
+            <div>
+              <span className="block text-xs font-bold text-stone-900">
+                Chỉnh sửa, thêm, bớt công việc cho cán bộ (canManageStaffTasks)
+              </span>
+              <span className="block text-[11px] text-stone-600">
+                Cho phép thêm, sửa hoặc xóa công việc của cán bộ khi còn trong thời hạn xử lý
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(permissions.canManageStaffTasks)}
+              onChange={(e) =>
+                setPermissions((prev) => ({
+                  ...prev,
+                  canManageStaffTasks: e.target.checked,
+                }))
+              }
+              className="h-5 w-5 shrink-0 accent-accent"
+            />
+          </label>
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-stone-200 pt-3 sm:flex-row sm:justify-end">

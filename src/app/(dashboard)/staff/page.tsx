@@ -52,6 +52,9 @@ export default function StaffManagementPage() {
   const [resetStaff, setResetStaff] = useState<UserItem | null>(null);
   const [deleteStaff, setDeleteStaff] = useState<UserItem | null>(null);
 
+  const [autoApproveSelf, setAutoApproveSelf] = useState<boolean>(false);
+  const [savingSettings, setSavingSettings] = useState<boolean>(false);
+
   useEffect(() => {
     let cancelled = false;
     async function checkMe() {
@@ -102,8 +105,43 @@ export default function StaffManagementPage() {
   useEffect(() => {
     if (isExecutive) {
       fetchUsers();
+      fetch("/api/settings", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (typeof data?.autoApproveSelfRegistered === "boolean") {
+            setAutoApproveSelf(data.autoApproveSelfRegistered);
+          }
+        })
+        .catch(() => {});
     }
   }, [isExecutive, fetchUsers]);
+
+  async function handleToggleAutoApprove() {
+    const nextValue = !autoApproveSelf;
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoApproveSelfRegistered: nextValue }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setToast(payload?.error ?? "Không thể cập nhật thiết lập phê duyệt.");
+        return;
+      }
+      setAutoApproveSelf(Boolean(payload.autoApproveSelfRegistered));
+      setToast(
+        payload.autoApproveSelfRegistered
+          ? "Đã BẬT chế độ tự động phê duyệt công việc do cán bộ tự đăng ký."
+          : "Đã TẮT chế độ tự động phê duyệt (chuyển về quy trình Lãnh đạo duyệt)."
+      );
+    } catch {
+      setToast("Lỗi kết nối khi cập nhật thiết lập.");
+    } finally {
+      setSavingSettings(false);
+    }
+  }
 
   function showSuccessToast(message: string) {
     setToast(message);
@@ -223,6 +261,35 @@ export default function StaffManagementPage() {
           </button>
         </div>
       ) : null}
+
+      {/* Executive Operational Setting: Auto-approve self-registered tasks */}
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-surface-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-stone-900">
+              Tự động phê duyệt công việc do cán bộ đăng ký
+            </h2>
+            <Badge tone={autoApproveSelf ? "solid-accent" : "neutral"}>
+              {autoApproveSelf ? "Đang BẬT" : "Đang TẮT"}
+            </Badge>
+          </div>
+          <p className="mt-1 text-xs text-stone-600">
+            Khi bật, công việc do cán bộ tự đăng ký cho bản thân sẽ tự động chốt
+            Hoàn thành ngay khi nộp kết quả (vẫn tính quá hạn nếu trễ). Công việc
+            do Lãnh đạo giao vẫn qua bước duyệt.
+          </p>
+        </div>
+        <Button
+          variant={autoApproveSelf ? "secondary" : "primary"}
+          size="sm"
+          loading={savingSettings}
+          onClick={handleToggleAutoApprove}
+          className="min-h-[42px] shrink-0 sm:min-h-[38px]"
+        >
+          {autoApproveSelf ? "Tắt tự động duyệt" : "Bật tự động duyệt"}
+        </Button>
+      </div>
 
       {/* Search & Filter */}
       <div className="space-y-3 rounded-xl border border-stone-200 bg-surface-card p-3.5">
