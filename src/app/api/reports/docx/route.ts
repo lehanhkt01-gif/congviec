@@ -23,6 +23,14 @@ export async function GET(req: NextRequest) {
 
     const period = (searchParams.get("period") as ReportPeriod | null) ?? "MONTH";
     const cycle = (searchParams.get("cycle") as EaSupCutoffCycle | null) ?? "NONE";
+    const mode = searchParams.get("mode") === "personal" ? "personal" : "agency";
+    const assigneeIdsParam = searchParams.get("assigneeIds");
+    const requestedIds = assigneeIdsParam
+      ? assigneeIdsParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
     const customFrom = searchParams.get("from") ?? undefined;
     const customTo = searchParams.get("to") ?? undefined;
 
@@ -33,11 +41,21 @@ export async function GET(req: NextRequest) {
       customTo,
     });
 
+    const canExportAll =
+      user.role !== Role.STAFF || Boolean(user.permissions?.canExportReport);
+    const filterIds =
+      !canExportAll || mode === "personal"
+        ? [user.id]
+        : requestedIds.length > 0
+          ? requestedIds
+          : null;
+
     const scope = buildTaskWhereScope(user);
     const tasks = await prisma.task.findMany({
       where: {
         AND: [
           scope,
+          ...(filterIds ? [{ assigneeId: { in: filterIds } }] : []),
           {
             scheduledDate: {
               gte: range.start,
@@ -55,10 +73,9 @@ export async function GET(req: NextRequest) {
     });
 
     const users = await prisma.user.findMany({
-      where:
-        user.role === Role.STAFF
-          ? { id: user.id }
-          : { isActive: true, deletedAt: null, role: { not: Role.GUEST } },
+      where: filterIds
+        ? { id: { in: filterIds }, isActive: true, deletedAt: null }
+        : { isActive: true, deletedAt: null, role: { not: Role.GUEST } },
       select: { id: true, name: true, position: true, role: true },
       orderBy: [{ sortOrder: "asc" }, { role: "asc" }, { name: "asc" }],
     });
