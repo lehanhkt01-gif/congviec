@@ -17,7 +17,6 @@ import {
   requireSession,
 } from "@/lib/rbac";
 import {
-  calculateOverdueMinutes,
   computeResultLockAt,
   validateScheduledDate,
   VN_TIMEZONE,
@@ -159,8 +158,22 @@ export async function POST(req: NextRequest) {
     }
 
     const now = new Date();
+    const markAsDone = body.markAsDone === true;
     const scheduledInput = body.scheduledDate ?? now.toISOString();
-    const scheduledDate = validateScheduledDate(scheduledInput, now);
+
+    let scheduledDate: Date;
+    if (markAsDone) {
+      const parsed = new Date(scheduledInput);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          { error: "Ngày thực hiện không hợp lệ." },
+          { status: 400 }
+        );
+      }
+      scheduledDate = parsed;
+    } else {
+      scheduledDate = validateScheduledDate(scheduledInput, now);
+    }
 
     const vnDay = toZonedTime(scheduledDate, VN_TIMEZONE);
     const defaultStart = fromZonedTime(
@@ -209,7 +222,6 @@ export async function POST(req: NextRequest) {
         : 120
     );
 
-    const markAsDone = body.markAsDone === true;
     const actualMinutes =
       markAsDone && Number.isFinite(Number(body.actualMinutes))
         ? Math.max(1, Number(body.actualMinutes))
@@ -222,15 +234,7 @@ export async function POST(req: NextRequest) {
           ? body.resultSummary.trim()
           : description || title
         : null;
-    const doneOverdueMinutes = markAsDone
-      ? calculateOverdueMinutes(dueAt, now, 0)
-      : 0;
-    const doneIsOverdue = doneOverdueMinutes > 0;
-    const initialStatus = markAsDone
-      ? doneIsOverdue
-        ? TaskStatus.COMPLETED_OVERDUE
-        : TaskStatus.COMPLETED
-      : TaskStatus.SCHEDULED;
+    const initialStatus = markAsDone ? TaskStatus.COMPLETED : TaskStatus.SCHEDULED;
 
     const yearStr = formatInTimeZone(now, VN_TIMEZONE, "yyyy");
     const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
@@ -263,12 +267,12 @@ export async function POST(req: NextRequest) {
             status: initialStatus,
             ...(markAsDone
               ? {
-                  submittedAt: now,
-                  completedAt: now,
+                  submittedAt: dueAt,
+                  completedAt: dueAt,
                   actualMinutes,
                   resultSummary,
-                  overdueMinutes: doneOverdueMinutes,
-                  kpiPenaltyPercent: doneIsOverdue ? 25 : 0,
+                  overdueMinutes: 0,
+                  kpiPenaltyPercent: 0,
                   isDefinitionLocked: true,
                   isResultLocked: true,
                   reviewNote: "Đã hoàn thành khi nhập nhiệm vụ (Đã làm).",

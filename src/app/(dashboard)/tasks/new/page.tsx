@@ -124,7 +124,7 @@ export default function NewTaskPage() {
     e.preventDefault();
     setSubmitError(null);
 
-    if (!isTodayOrFutureVietnam(scheduledDate)) {
+    if (!markAsDone && !isTodayOrFutureVietnam(scheduledDate)) {
       setSubmitError(
         "Chỉ được phép đăng ký hoặc giao việc từ ngày hôm nay trở đi (giờ Việt Nam UTC+7)."
       );
@@ -386,7 +386,13 @@ export default function NewTaskPage() {
                   <input
                     type="checkbox"
                     checked={markAsDone}
-                    onChange={(e) => setMarkAsDone(e.target.checked)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setMarkAsDone(next);
+                      if (!next && !isTodayOrFutureVietnam(scheduledDate)) {
+                        setScheduledDate(todayVN);
+                      }
+                    }}
                     className="h-4 w-4 shrink-0 accent-blue-600"
                   />
                   <span>Đã làm</span>
@@ -553,13 +559,18 @@ export default function NewTaskPage() {
                       className="mb-1 flex items-center gap-1 text-xs font-semibold text-stone-800"
                     >
                       <Calendar className="h-3.5 w-3.5 text-stone-500" />
-                      <span>Ngày thực hiện (&gt;= hôm nay)</span>
+                      <span>
+                        {markAsDone
+                          ? "Ngày đã thực hiện (quá khứ / hôm nay)"
+                          : "Ngày thực hiện (>= hôm nay)"}
+                      </span>
                     </label>
                     <input
                       id="task-date"
                       type="date"
                       required
-                      min={todayVN}
+                      min={markAsDone ? undefined : todayVN}
+                      max={markAsDone ? todayVN : undefined}
                       value={scheduledDate}
                       onChange={(e) => setScheduledDate(e.target.value)}
                       className="min-h-[40px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-sm text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
