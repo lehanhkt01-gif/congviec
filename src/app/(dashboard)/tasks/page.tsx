@@ -234,9 +234,6 @@ export default function TasksPage() {
             <option value="week">Tuần này</option>
             <option value="month">Tháng này</option>
             <option value="year">Năm nay</option>
-            <option value="party_15">Kỳ Đảng ủy (15)</option>
-            <option value="mttq_13">Kỳ MTTQ tỉnh (13)</option>
-            <option value="ccb_10">Kỳ Hội CCB (10)</option>
           </select>
         </div>
 

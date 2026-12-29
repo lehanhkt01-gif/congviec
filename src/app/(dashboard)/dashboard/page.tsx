@@ -8,6 +8,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Filter,
   PlusCircle,
   RefreshCw,
   User,
@@ -34,9 +35,6 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
   { value: "week", label: "Tuần này" },
   { value: "month", label: "Tháng này" },
   { value: "year", label: "Năm nay" },
-  { value: "party_15", label: "Đảng ủy (15)" },
-  { value: "mttq_13", label: "MTTQ tỉnh (13)" },
-  { value: "ccb_10", label: "Hội CCB (10)" },
   { value: "custom", label: "Tùy chọn" },
 ];
 
@@ -60,6 +58,10 @@ export default function DashboardPage() {
   const [mobileStaffTab, setMobileStaffTab] = useState<"progress" | "heatmap">(
     "progress"
   );
+  const [selectedStaffIds, setSelectedStaffIds] = useState<string[] | null>(
+    null
+  );
+  const [staffFilterOpen, setStaffFilterOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -129,6 +131,30 @@ export default function DashboardPage() {
   }, [fetchDashboard, modeReady]);
 
   const isGuest = role === "GUEST";
+
+  const allStaffList = data?.staffProgress ?? [];
+  const filteredStaffProgress =
+    selectedStaffIds === null
+      ? data?.staffProgress
+      : (data?.staffProgress ?? []).filter((s) =>
+          selectedStaffIds.includes(s.userId)
+        );
+  const filteredWorkloadHeatmap =
+    selectedStaffIds === null
+      ? data?.workloadHeatmap
+      : (data?.workloadHeatmap ?? []).filter((w) =>
+          selectedStaffIds.includes(w.userId)
+        );
+
+  function toggleStaffSelection(userId: string) {
+    const allIds = allStaffList.map((s) => s.userId);
+    const current = selectedStaffIds === null ? allIds : selectedStaffIds;
+    const exists = current.includes(userId);
+    const next = exists
+      ? current.filter((id) => id !== userId)
+      : [...current, userId];
+    setSelectedStaffIds(next.length === allIds.length ? null : next);
+  }
 
   function buildExportUrl(type: "docx" | "xlsx") {
     const params = new URLSearchParams({ mode, period });
@@ -213,26 +239,127 @@ export default function DashboardPage() {
       </div>
 
       {/* Period Filter & Quick Export Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-surface-card p-3 sm:p-3.5 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 md:pb-0">
-          {PERIOD_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setPeriod(opt.value)}
-              className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                period === opt.value
-                  ? "bg-stone-900 text-white"
-                  : "bg-surface-muted text-stone-700 hover:bg-stone-200"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      <div className="space-y-3 rounded-xl border border-stone-200 bg-surface-card p-3 sm:p-3.5">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 md:flex-wrap md:overflow-visible md:pb-0">
+            {PERIOD_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setPeriod(opt.value)}
+                className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  period === opt.value
+                    ? "bg-stone-900 text-white"
+                    : "bg-surface-muted text-stone-700 hover:bg-stone-200"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+
+            {/* Staff Multi-Select Checkbox Filter */}
+            {allStaffList.length > 0 ? (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setStaffFilterOpen((prev) => !prev)}
+                  aria-expanded={staffFilterOpen}
+                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    selectedStaffIds !== null
+                      ? "border-accent bg-accent-soft text-accent"
+                      : "border-stone-300 bg-surface-card text-stone-800 hover:bg-surface-muted"
+                  }`}
+                >
+                  <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    Lọc cán bộ (
+                    {selectedStaffIds === null
+                      ? `Tất cả ${allStaffList.length}`
+                      : `${selectedStaffIds.length}/${allStaffList.length}`}
+                    )
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform ${
+                      staffFilterOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Export buttons: strictly hidden for GUEST */}
+          {!isGuest ? (
+            <>
+              {/* Mobile Export Dropdown */}
+              <div className="relative md:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileExportOpen((prev) => !prev)}
+                  aria-expanded={mobileExportOpen}
+                  className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-surface-card px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Download className="h-4 w-4 text-accent" />
+                    <span>Xuất báo cáo (.docx / .xlsx)</span>
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-stone-500 transition-transform ${
+                      mobileExportOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {mobileExportOpen ? (
+                  <div className="mt-1.5 grid grid-cols-2 gap-2 rounded-lg border border-stone-200 bg-surface-warm p-2">
+                    <a
+                      href={buildExportUrl("docx")}
+                      onClick={() => setMobileExportOpen(false)}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-surface-muted"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-accent" />
+                      <span>Xuất .docx</span>
+                    </a>
+                    <a
+                      href={buildExportUrl("xlsx")}
+                      onClick={() => setMobileExportOpen(false)}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-surface-muted"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
+                      <span>Xuất .xlsx KPI</span>
+                    </a>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Desktop Export Buttons */}
+              <div className="hidden shrink-0 items-center gap-2 md:flex">
+                <a
+                  href={buildExportUrl("docx")}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <FileText className="h-3.5 w-3.5 text-accent" />
+                  <span>Xuất .docx</span>
+                  <Download className="h-3 w-3 text-stone-400" />
+                </a>
+                <a
+                  href={buildExportUrl("xlsx")}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
+                  <span>Xuất .xlsx KPI</span>
+                  <Download className="h-3 w-3 text-stone-400" />
+                </a>
+              </div>
+            </>
+          ) : null}
         </div>
 
+        {/* Custom Date Range Row (never overlaps tabs) */}
         {period === "custom" ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-stone-200 pt-2.5">
+            <span className="text-xs font-semibold text-stone-600">
+              Khoảng ngày:
+            </span>
             <input
               type="date"
               aria-label="Từ ngày"
@@ -251,69 +378,65 @@ export default function DashboardPage() {
           </div>
         ) : null}
 
-        {/* Export buttons: strictly hidden for GUEST */}
-        {!isGuest ? (
-          <>
-            {/* Mobile Export Dropdown */}
-            <div className="relative md:hidden">
-              <button
-                type="button"
-                onClick={() => setMobileExportOpen((prev) => !prev)}
-                aria-expanded={mobileExportOpen}
-                className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-surface-card px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Download className="h-4 w-4 text-accent" />
-                  <span>Xuất báo cáo (.docx / .xlsx)</span>
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 text-stone-500 transition-transform ${
-                    mobileExportOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {mobileExportOpen ? (
-                <div className="mt-1.5 grid grid-cols-2 gap-2 rounded-lg border border-stone-200 bg-surface-warm p-2">
-                  <a
-                    href={buildExportUrl("docx")}
-                    onClick={() => setMobileExportOpen(false)}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-surface-muted"
-                  >
-                    <FileText className="h-3.5 w-3.5 text-accent" />
-                    <span>Xuất .docx</span>
-                  </a>
-                  <a
-                    href={buildExportUrl("xlsx")}
-                    onClick={() => setMobileExportOpen(false)}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-surface-muted"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
-                    <span>Xuất .xlsx KPI</span>
-                  </a>
-                </div>
-              ) : null}
+        {/* Expandable Staff Checkbox Filter Panel */}
+        {staffFilterOpen && allStaffList.length > 0 ? (
+          <div className="rounded-lg border border-stone-200 bg-surface-warm p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-stone-800">
+                Chọn cán bộ hiển thị trên Tiến độ &amp; Nhiệt tải
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedStaffIds(null)}
+                  className="rounded px-2 py-1 text-[11px] font-semibold text-accent hover:bg-accent-soft"
+                >
+                  Chọn tất cả
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStaffIds([])}
+                  className="rounded px-2 py-1 text-[11px] font-semibold text-stone-600 hover:bg-stone-200"
+                >
+                  Bỏ chọn hết
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStaffFilterOpen(false)}
+                  className="rounded border border-stone-300 bg-surface-card px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-surface-muted"
+                >
+                  Xong
+                </button>
+              </div>
             </div>
-
-            {/* Desktop Export Buttons */}
-            <div className="hidden shrink-0 items-center gap-2 md:flex">
-              <a
-                href={buildExportUrl("docx")}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <FileText className="h-3.5 w-3.5 text-accent" />
-                <span>Xuất .docx</span>
-                <Download className="h-3 w-3 text-stone-400" />
-              </a>
-              <a
-                href={buildExportUrl("xlsx")}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
-                <span>Xuất .xlsx KPI</span>
-                <Download className="h-3 w-3 text-stone-400" />
-              </a>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+              {allStaffList.map((staff) => {
+                const checked =
+                  selectedStaffIds === null ||
+                  selectedStaffIds.includes(staff.userId);
+                return (
+                  <label
+                    key={staff.userId}
+                    className={`flex min-h-[38px] cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
+                      checked
+                        ? "border-accent/40 bg-surface-card"
+                        : "border-stone-200 bg-surface-muted/60 text-stone-500"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleStaffSelection(staff.userId)}
+                      className="h-4 w-4 shrink-0 accent-accent"
+                    />
+                    <span className="truncate font-semibold text-stone-900">
+                      {staff.name}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-          </>
+          </div>
         ) : null}
       </div>
 
@@ -363,7 +486,7 @@ export default function DashboardPage() {
 
         {mobileStaffTab === "progress" ? (
           <StaffProgressBlock
-            items={data?.staffProgress}
+            items={filteredStaffProgress}
             loading={loading}
             error={error}
             onRetry={fetchDashboard}
@@ -371,7 +494,7 @@ export default function DashboardPage() {
           />
         ) : (
           <WorkloadHeatmapBlock
-            items={data?.workloadHeatmap}
+            items={filteredWorkloadHeatmap}
             loading={loading}
             error={error}
             onRetry={fetchDashboard}
@@ -382,14 +505,14 @@ export default function DashboardPage() {
       {/* Desktop 2-Column Grid */}
       <div className="hidden gap-5 md:grid md:grid-cols-1 lg:grid-cols-2">
         <StaffProgressBlock
-          items={data?.staffProgress}
+          items={filteredStaffProgress}
           loading={loading}
           error={error}
           onRetry={fetchDashboard}
           onDrillDown={(staff) => setDrilldownStaff(staff)}
         />
         <WorkloadHeatmapBlock
-          items={data?.workloadHeatmap}
+          items={filteredWorkloadHeatmap}
           loading={loading}
           error={error}
           onRetry={fetchDashboard}
