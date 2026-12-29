@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --accent: #b91c1c;
+  --accent-hover: #991b1b;
+  --accent-active: #7f1d1d;
+  --surface-warm: #faf9f6;
+}
+
+body {
+  background-color: var(--surface-warm);
+  color: #1c1917;
+}

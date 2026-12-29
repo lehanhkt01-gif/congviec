@@ -1,0 +1,459 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  Edit3,
+  Lock,
+  PlusCircle,
+  RefreshCw,
+  Search,
+  Send,
+  Trash2,
+} from "lucide-react";
+import type {
+  DashboardMode,
+  ReportPeriod,
+  TaskItem,
+  TaskStatus,
+  UserProfile,
+} from "@/components/types";
+import {
+  formatVietnamDateTime,
+  getComplexityLabel,
+  getHourTypeLabel,
+  isDefinitionLockedClient,
+  isResultLockedClient,
+} from "@/components/utils/time";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { StateContainer } from "@/components/ui/StateContainer";
+import { TaskStatusBadge } from "@/components/TaskStatusBadge";
+import {
+  DeleteTaskModal,
+  EditTaskModal,
+  ReviewTaskModal,
+  SubmitResultModal,
+} from "@/components/tasks/TaskActionModals";
+
+const STATUS_FILTERS: { value: "ALL" | TaskStatus; label: string }[] = [
+  { value: "ALL", label: "Tất cả" },
+  { value: "SCHEDULED", label: "Đã lên lịch" },
+  { value: "IN_PROGRESS", label: "Đang thực hiện" },
+  { value: "PENDING_REVIEW", label: "Chờ duyệt" },
+  { value: "COMPLETED", label: "Hoàn thành" },
+  { value: "COMPLETED_OVERDUE", label: "HT (Quá hạn)" },
+  { value: "INCOMPLETE_OVERDUE", label: "Chưa HT (Quá hạn)" },
+  { value: "RETURNED", label: "Trả lại" },
+];
+
+export default function TasksPage() {
+  const [me, setMe] = useState<UserProfile | null>(null);
+  const [mode, setMode] = useState<DashboardMode>("agency");
+  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | TaskStatus>("ALL");
+  const [search, setSearch] = useState("");
+
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
+  const [deletingTask, setDeletingTask] = useState<TaskItem | null>(null);
+  const [submittingTask, setSubmittingTask] = useState<TaskItem | null>(null);
+  const [reviewingTask, setReviewingTask] = useState<TaskItem | null>(null);
+
+  useEffect(() => {
+    fetch("/api/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.user) {
+          setMe(payload.user);
+          if (payload.user.role === "STAFF") {
+            setMode("personal");
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchTasks = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ mode, period });
+      if (statusFilter !== "ALL") {
+        params.set("status", statusFilter);
+      }
+      const res = await fetch(`/api/tasks?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error ?? "Không thể tải danh sách công việc.");
+      }
+      const json = await res.json();
+      setTasks(Array.isArray(json?.tasks) ? json.tasks : []);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Lỗi kết nối khi tải công việc."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [mode, period, statusFilter]);
+
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks]);
+
+  const isGuest = me?.role === "GUEST";
+  const isLeader = me?.role === "EXECUTIVE" || me?.role === "DEPUTY";
+
+  const filteredTasks = tasks.filter((t) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      t.code.toLowerCase().includes(q) ||
+      t.title.toLowerCase().includes(q) ||
+      (t.assignee?.name ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="space-y-4 overflow-x-hidden">
+      {/* Header */}
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-surface-card p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="min-w-0">
+          <h1 className="text-base font-extrabold tracking-tight text-stone-900 sm:text-lg">
+            Danh sách Nhiệm vụ
+          </h1>
+          <p className="text-xs text-stone-600">
+            Khóa cứng sửa/xóa sau hạn gốc · Cửa sổ nộp kết quả đến 23:59:59 T+1
+          </p>
+        </div>
+
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="grid w-full grid-cols-2 rounded-lg border border-stone-200 bg-surface-muted p-0.5 sm:inline-flex sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setMode("agency")}
+              className={`min-h-[38px] rounded-md px-3 text-xs font-bold transition-colors sm:min-h-[34px] ${
+                mode === "agency"
+                  ? "bg-accent text-white"
+                  : "text-stone-700 hover:text-stone-900"
+              }`}
+            >
+              Toàn cơ quan
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("personal")}
+              className={`min-h-[38px] rounded-md px-3 text-xs font-bold transition-colors sm:min-h-[34px] ${
+                mode === "personal"
+                  ? "bg-accent text-white"
+                  : "text-stone-700 hover:text-stone-900"
+              }`}
+            >
+              Cá nhân
+            </button>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchTasks}
+            loading={loading}
+            icon={<RefreshCw className="h-3.5 w-3.5" />}
+            className="min-h-[40px] w-full sm:min-h-[36px] sm:w-auto"
+          >
+            Làm mới
+          </Button>
+
+          {!isGuest ? (
+            <Link href="/tasks/new" className="hidden sm:inline-block">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<PlusCircle className="h-3.5 w-3.5" />}
+              >
+                Đăng ký / Giao việc
+              </Button>
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="space-y-3 rounded-xl border border-stone-200 bg-surface-card p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm theo mã, tên nhiệm vụ, cán bộ thực hiện..."
+              aria-label="Tìm kiếm nhiệm vụ"
+              className="min-h-[40px] w-full rounded-lg border border-stone-300 bg-surface-warm pl-9 pr-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+            />
+          </div>
+
+          <select
+            aria-label="Kỳ thời gian"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as ReportPeriod)}
+            className="min-h-[40px] rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-800 focus:border-accent focus:outline-none"
+          >
+            <option value="day">Hôm nay</option>
+            <option value="week">Tuần này</option>
+            <option value="month">Tháng này</option>
+            <option value="year">Năm nay</option>
+            <option value="party_15">Kỳ Đảng ủy (15)</option>
+            <option value="mttq_13">Kỳ MTTQ tỉnh (13)</option>
+            <option value="ccb_10">Kỳ Hội CCB (10)</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 sm:flex-wrap sm:pb-0">
+          {STATUS_FILTERS.map((st) => (
+            <button
+              key={st.value}
+              type="button"
+              onClick={() => setStatusFilter(st.value)}
+              className={`min-h-[34px] shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                statusFilter === st.value
+                  ? "bg-stone-900 text-white"
+                  : "bg-surface-muted text-stone-700 hover:bg-stone-200"
+              }`}
+            >
+              {st.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Task List */}
+      <StateContainer
+        loading={loading}
+        error={error}
+        empty={!loading && !error && filteredTasks.length === 0}
+        emptyTitle="Không có nhiệm vụ nào"
+        emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc kỳ báo cáo để xem các nhiệm vụ khác."
+        emptyAction={
+          !isGuest ? (
+            <Link href="/tasks/new">
+              <Button variant="primary" size="sm">
+                Đăng ký nhiệm vụ mới
+              </Button>
+            </Link>
+          ) : null
+        }
+        onRetry={fetchTasks}
+      >
+        <div className="space-y-3">
+          {filteredTasks.map((task) => {
+            const defLocked = isDefinitionLockedClient(
+              task.dueAt,
+              task.isDefinitionLocked
+            );
+            const resLocked = isResultLockedClient(
+              task.resultLockAt,
+              task.isResultLocked,
+              task.status
+            );
+
+            const canEditDef =
+              !isGuest &&
+              !defLocked &&
+              (isLeader ||
+                (me?.id === task.creatorId && me?.id === task.assigneeId));
+
+            const canSubmit =
+              !isGuest &&
+              !resLocked &&
+              me?.id === task.assigneeId &&
+              task.status !== "COMPLETED" &&
+              task.status !== "COMPLETED_OVERDUE";
+
+            const canReview =
+              !isGuest &&
+              task.status === "PENDING_REVIEW" &&
+              (isLeader ||
+                (me?.role === "STAFF" &&
+                  task.complexity !== "HARD" &&
+                  task.assigneeId === me?.id));
+
+            return (
+              <article
+                key={task.id}
+                className="rounded-xl border border-stone-200 bg-surface-card p-3.5 transition-colors hover:border-stone-300 sm:p-4"
+              >
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-stone-500">
+                        {task.code}
+                      </span>
+                      <Badge tone="neutral">
+                        {getComplexityLabel(task.complexity)}
+                      </Badge>
+                      <Badge tone="neutral">
+                        {getHourTypeLabel(task.hourType)}
+                      </Badge>
+                      {task.kpiPenaltyPercent > 0 ? (
+                        <Badge tone="accent">
+                          Trừ {task.kpiPenaltyPercent}% KPI
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <h2 className="break-words text-sm font-bold text-stone-900 sm:text-base">
+                      {task.title}
+                    </h2>
+                    <p className="break-words text-xs text-stone-600 line-clamp-2">
+                      {task.description}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0">
+                    <TaskStatusBadge
+                      status={task.status}
+                      dueAt={task.dueAt}
+                      overdueMinutes={task.overdueMinutes}
+                      isDefinitionLocked={task.isDefinitionLocked}
+                      showLockBadge
+                    />
+                  </div>
+                </div>
+
+                {/* Metadata row */}
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2.5 text-[11px] text-stone-600">
+                  <span>
+                    Thực hiện:{" "}
+                    <strong className="text-stone-900">
+                      {task.assignee?.name ?? "—"}
+                    </strong>
+                  </span>
+                  <span>Bắt đầu: {formatVietnamDateTime(task.startAt)}</span>
+                  <span>Hạn gốc: {formatVietnamDateTime(task.dueAt)}</span>
+                  <span>
+                    Khóa KQ (T+1): {formatVietnamDateTime(task.resultLockAt)}
+                  </span>
+                </div>
+
+                {task.resultSummary ? (
+                  <div className="mt-2.5 rounded-lg bg-surface-warm p-2.5 text-xs text-stone-700">
+                    <span className="font-bold text-stone-900">Kết quả: </span>
+                    {task.resultSummary}
+                  </div>
+                ) : null}
+
+                {task.reviewNote ? (
+                  <div className="mt-2 rounded-lg border border-accent/20 bg-accent-soft/40 p-2.5 text-xs text-stone-800">
+                    <span className="font-bold text-accent">
+                      Ý kiến duyệt:{" "}
+                    </span>
+                    {task.reviewNote}
+                  </div>
+                ) : null}
+
+                {/* Action Bar — strictly hidden for GUEST */}
+                {!isGuest ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
+                      {defLocked ? (
+                        <span className="inline-flex items-center gap-1 font-medium text-stone-600">
+                          <Lock className="h-3 w-3" /> Đã khóa sửa/xóa gốc (quá
+                          hạn)
+                        </span>
+                      ) : null}
+                      {resLocked &&
+                      task.status !== "COMPLETED" &&
+                      task.status !== "COMPLETED_OVERDUE" ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                          <Lock className="h-3 w-3" /> Đã khóa nộp kết quả (quá
+                          T+1)
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canEditDef ? (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setEditingTask(task)}
+                            icon={<Edit3 className="h-3.5 w-3.5" />}
+                          >
+                            Sửa
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => setDeletingTask(task)}
+                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                          >
+                            Xóa
+                          </Button>
+                        </>
+                      ) : null}
+
+                      {canSubmit ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setSubmittingTask(task)}
+                          icon={<Send className="h-3.5 w-3.5" />}
+                        >
+                          Nộp kết quả
+                        </Button>
+                      ) : null}
+
+                      {canReview ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setReviewingTask(task)}
+                          icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                        >
+                          Duyệt / Trả lại
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      </StateContainer>
+
+      {/* Action Modals */}
+      <EditTaskModal
+        task={editingTask}
+        onClose={() => setEditingTask(null)}
+        onSaved={fetchTasks}
+      />
+      <DeleteTaskModal
+        task={deletingTask}
+        onClose={() => setDeletingTask(null)}
+        onDeleted={fetchTasks}
+      />
+      <SubmitResultModal
+        task={submittingTask}
+        onClose={() => setSubmittingTask(null)}
+        onSubmitted={fetchTasks}
+      />
+      <ReviewTaskModal
+        task={reviewingTask}
+        onClose={() => setReviewingTask(null)}
+        onReviewed={fetchTasks}
+      />
+    </div>
+  );
+}

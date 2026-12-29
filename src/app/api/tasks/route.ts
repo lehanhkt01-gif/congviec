@@ -1,0 +1,254 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  Complexity,
+  HourType,
+  LockWindowMode,
+  Prisma,
+  Role,
+  TaskStatus,
+} from "@prisma/client";
+import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
+import { prisma } from "@/lib/auth";
+import {
+  buildTaskWhereScope,
+  RbacError,
+  requireRole,
+  requireSession,
+} from "@/lib/rbac";
+import {
+  computeResultLockAt,
+  validateScheduledDate,
+  VN_TIMEZONE,
+} from "@/lib/time-guard";
+import { ReportPeriod, resolveReportPeriodRange } from "@/lib/kpi-engine";
+import { handleApiError } from "@/app/api/_lib/response";
+
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireSession();
+    const { searchParams } = new URL(req.url);
+
+    const mode = searchParams.get("mode");
+    const period = searchParams.get("period") as ReportPeriod | null;
+    const status = searchParams.get("status") as TaskStatus | null;
+    const assigneeId = searchParams.get("assigneeId");
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+    const search = searchParams.get("search")?.trim();
+
+    const scopeWhere = buildTaskWhereScope(user);
+    const filters: Prisma.TaskWhereInput[] = [scopeWhere];
+
+    if (mode === "personal") {
+      filters.push({ assigneeId: user.id });
+    }
+
+    if (period) {
+      const range = resolveReportPeriodRange({
+        period,
+        customFrom: from ?? undefined,
+        customTo: to ?? undefined,
+      });
+      filters.push({
+        scheduledDate: { gte: range.start, lte: range.end },
+      });
+    } else if (from || to) {
+      const dateFilter: Prisma.DateTimeFilter = {};
+      if (from) dateFilter.gte = new Date(from);
+      if (to) dateFilter.lte = new Date(to);
+      filters.push({ scheduledDate: dateFilter });
+    }
+
+    if (status && Object.values(TaskStatus).includes(status)) {
+      filters.push({ status });
+    }
+
+    if (assigneeId) {
+      filters.push({ assigneeId });
+    }
+
+    if (search) {
+      filters.push({
+        OR: [
+          { code: { contains: search, mode: "insensitive" } },
+          { title: { contains: search, mode: "insensitive" } },
+        ],
+      });
+    }
+
+    const tasks = await prisma.task.findMany({
+      where: { AND: filters },
+      include: {
+        assignee: {
+          select: { id: true, name: true, position: true, role: true },
+        },
+        creator: {
+          select: { id: true, name: true, position: true, role: true },
+        },
+        approver: {
+          select: { id: true, name: true, position: true, role: true },
+        },
+        catalog: {
+          select: { id: true, code: true, title: true },
+        },
+        evidences: true,
+      },
+      orderBy: [{ scheduledDate: "desc" }, { createdAt: "desc" }],
+    });
+
+    return NextResponse.json({ tasks });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireRole([
+      Role.EXECUTIVE,
+      Role.DEPUTY,
+      Role.STAFF,
+    ]);
+    const body = await req.json();
+
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const description =
+      typeof body.description === "string" ? body.description.trim() : "";
+    if (!title) {
+      return NextResponse.json(
+        { error: "Tiêu đề nhiệm vụ là bắt buộc." },
+        { status: 400 }
+      );
+    }
+
+    const requestedAssigneeId =
+      typeof body.assigneeId === "string" && body.assigneeId.trim()
+        ? body.assigneeId.trim()
+        : user.id;
+
+    // STAFF can only self-register tasks for themselves
+    if (user.role === Role.STAFF && requestedAssigneeId !== user.id) {
+      throw new RbacError(
+        403,
+        "Cán bộ chỉ được đăng ký nhiệm vụ cho chính mình, không được giao việc cho người khác."
+      );
+    }
+
+    const assignee = await prisma.user.findUnique({
+      where: { id: requestedAssigneeId },
+      select: { id: true, isActive: true },
+    });
+    if (!assignee || !assignee.isActive) {
+      return NextResponse.json(
+        { error: "Người thực hiện không tồn tại hoặc đã bị khóa." },
+        { status: 400 }
+      );
+    }
+
+    const now = new Date();
+    const scheduledInput = body.scheduledDate ?? now.toISOString();
+    const scheduledDate = validateScheduledDate(scheduledInput, now);
+
+    const vnDay = toZonedTime(scheduledDate, VN_TIMEZONE);
+    const defaultStart = fromZonedTime(
+      new Date(vnDay.getFullYear(), vnDay.getMonth(), vnDay.getDate(), 8, 0, 0, 0),
+      VN_TIMEZONE
+    );
+    const defaultDue = fromZonedTime(
+      new Date(vnDay.getFullYear(), vnDay.getMonth(), vnDay.getDate(), 17, 0, 0, 0),
+      VN_TIMEZONE
+    );
+
+    const startAt = body.startAt ? new Date(body.startAt) : defaultStart;
+    const dueAt = body.dueAt ? new Date(body.dueAt) : defaultDue;
+
+    if (
+      Number.isNaN(startAt.getTime()) ||
+      Number.isNaN(dueAt.getTime()) ||
+      dueAt.getTime() <= startAt.getTime()
+    ) {
+      return NextResponse.json(
+        { error: "Thời hạn hoàn thành (dueAt) phải sau thời điểm bắt đầu." },
+        { status: 400 }
+      );
+    }
+
+    const modeSetting = await prisma.systemSetting.findUnique({
+      where: { key: "LOCK_WINDOW_MODE" },
+    });
+    const lockMode =
+      modeSetting?.value === LockWindowMode.WORKING_DAY
+        ? LockWindowMode.WORKING_DAY
+        : LockWindowMode.CALENDAR_DAY;
+
+    const resultLockAt = computeResultLockAt(dueAt, lockMode);
+
+    const complexity = Object.values(Complexity).includes(body.complexity)
+      ? (body.complexity as Complexity)
+      : Complexity.NORMAL;
+    const hourType = Object.values(HourType).includes(body.hourType)
+      ? (body.hourType as HourType)
+      : HourType.PRODUCT;
+    const estimatedMinutes = Math.max(
+      15,
+      Number.isFinite(Number(body.estimatedMinutes))
+        ? Number(body.estimatedMinutes)
+        : 120
+    );
+
+    const yearStr = formatInTimeZone(now, VN_TIMEZONE, "yyyy");
+    const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
+    const code = `CV-${yearStr}-${randomSuffix}-${Date.now().toString().slice(-3)}`;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const task = await tx.task.create({
+        data: {
+          code,
+          title,
+          description: description || title,
+          catalogId: typeof body.catalogId === "string" ? body.catalogId : null,
+          assigneeId: requestedAssigneeId,
+          creatorId: user.id,
+          scheduledDate,
+          startAt,
+          dueAt,
+          resultLockAt,
+          complexity,
+          hourType,
+          estimatedMinutes,
+          status: TaskStatus.SCHEDULED,
+        },
+        include: {
+          assignee: {
+            select: { id: true, name: true, position: true, role: true },
+          },
+          creator: {
+            select: { id: true, name: true, position: true, role: true },
+          },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: user.id,
+          action: "CREATE_TASK",
+          entityType: "Task",
+          entityId: task.id,
+          details: {
+            code: task.code,
+            assigneeId: task.assigneeId,
+            scheduledDate: task.scheduledDate.toISOString(),
+            dueAt: task.dueAt.toISOString(),
+            resultLockAt: task.resultLockAt.toISOString(),
+          },
+        },
+      });
+
+      return task;
+    });
+
+    return NextResponse.json({ task: created }, { status: 201 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

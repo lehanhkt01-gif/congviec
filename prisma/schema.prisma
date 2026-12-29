@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EXECUTIVE
+  DEPUTY
+  STAFF
+  GUEST
+}
+
+enum Complexity {
+  EASY
+  NORMAL
+  HARD
+}
+
+enum HourType {
+  PRODUCT
+  MEETING
+}
+
+enum TaskStatus {
+  SCHEDULED
+  IN_PROGRESS
+  PENDING_REVIEW
+  COMPLETED
+  COMPLETED_OVERDUE
+  INCOMPLETE_OVERDUE
+  RETURNED
+}
+
+enum LockWindowMode {
+  CALENDAR_DAY
+  WORKING_DAY
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  position           String
+  role               Role      @default(STAFF)
+  vtvlCode           String?
+  orgCode            String    @default("MTTQ")
+  weeklyHoursQuota   Float     @default(40)
+  keycloakId         String?   @unique
+  passwordHash       String?
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  permissions        Json?
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  assignedTasks     Task[]         @relation("TaskAssignee")
+  createdTasks      Task[]         @relation("TaskCreator")
+  approvedTasks     Task[]         @relation("TaskApprover")
+  uploadedEvidences TaskEvidence[]
+  auditLogs         AuditLog[]
+
+  @@index([role, isActive])
+  @@index([orgCode, deletedAt])
+}
+
+model TaskCatalog {
+  id                String     @id @default(cuid())
+  code              String     @unique
+  title             String
+  description       String     @db.Text
+  axisNumber        Int?
+  orgCode           String?
+  defaultComplexity Complexity @default(NORMAL)
+  defaultHourType   HourType   @default(PRODUCT)
+  defaultWeight     Float?
+  standardHours     Float?
+  estimatedMinutes  Int
+  evidenceRequired  String?    @db.Text
+  vtvlRef           String?
+  isActive          Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+
+  tasks Task[]
+
+  @@index([isActive, code])
+}
+
+model Task {
+  id                 String     @id @default(cuid())
+  code               String     @unique
+  title              String
+  description        String     @db.Text
+  catalogId          String?
+  assigneeId         String
+  creatorId          String
+  approverId         String?
+  scheduledDate      DateTime
+  startAt            DateTime
+  dueAt              DateTime
+  resultLockAt       DateTime
+  completedAt        DateTime?
+  submittedAt        DateTime?
+  overdueMinutes     Int        @default(0)
+  isDefinitionLocked Boolean    @default(false)
+  isResultLocked     Boolean    @default(false)
+  complexity         Complexity @default(NORMAL)
+  hourType           HourType   @default(PRODUCT)
+  estimatedMinutes   Int
+  actualMinutes      Int?
+  status             TaskStatus @default(SCHEDULED)
+  resultSummary      String?    @db.Text
+  kpiPenaltyPercent  Int        @default(0)
+  reviewNote         String?    @db.Text
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  catalog   TaskCatalog?   @relation(fields: [catalogId], references: [id], onDelete: SetNull)
+  assignee  User           @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  creator   User           @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  approver  User?          @relation("TaskApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  evidences TaskEvidence[]
+
+  @@index([assigneeId, scheduledDate])
+  @@index([creatorId])
+  @@index([status, dueAt])
+  @@index([scheduledDate])
+}
+
+model TaskEvidence {
+  id         String   @id @default(cuid())
+  taskId     String
+  uploaderId String
+  fileName   String
+  fileUrl    String
+  note       String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  task     Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploader User @relation(fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  @@index([taskId])
+  @@index([uploaderId])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  details    Json
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

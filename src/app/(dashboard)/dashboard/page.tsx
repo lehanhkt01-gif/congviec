@@ -1,0 +1,415 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  Building2,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  PlusCircle,
+  RefreshCw,
+  User,
+} from "lucide-react";
+import type {
+  DashboardMode,
+  DashboardResponse,
+  ReportPeriod,
+  Role,
+  StaffProgressItem,
+} from "@/components/types";
+import { getTodayVietnamISO } from "@/components/utils/time";
+import { Button } from "@/components/ui/Button";
+import { KpiCardsBlock } from "@/components/dashboard/KpiCardsBlock";
+import { StaffProgressBlock } from "@/components/dashboard/StaffProgressBlock";
+import { WorkloadHeatmapBlock } from "@/components/dashboard/WorkloadHeatmapBlock";
+import { HourBreakdownBlock } from "@/components/dashboard/HourBreakdownBlock";
+import { OverdueRadarBlock } from "@/components/dashboard/OverdueRadarBlock";
+import { BatchAndFutureBlock } from "@/components/dashboard/BatchAndFutureBlock";
+import { StaffDrilldownModal } from "@/components/dashboard/StaffDrilldownModal";
+
+const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
+  { value: "day", label: "Hôm nay" },
+  { value: "week", label: "Tuần này" },
+  { value: "month", label: "Tháng này" },
+  { value: "year", label: "Năm nay" },
+  { value: "party_15", label: "Đảng ủy (15)" },
+  { value: "mttq_13", label: "MTTQ tỉnh (13)" },
+  { value: "ccb_10", label: "Hội CCB (10)" },
+  { value: "custom", label: "Tùy chọn" },
+];
+
+export default function DashboardPage() {
+  const [role, setRole] = useState<Role>("STAFF");
+  const [mode, setMode] = useState<DashboardMode>("agency");
+  const [period, setPeriod] = useState<ReportPeriod>("month");
+  const [fromDate, setFromDate] = useState<string>(() => getTodayVietnamISO());
+  const [toDate, setToDate] = useState<string>(() => getTodayVietnamISO());
+
+  const [data, setData] = useState<DashboardResponse | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [drilldownStaff, setDrilldownStaff] =
+    useState<StaffProgressItem | null>(null);
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const [mobileStaffTab, setMobileStaffTab] = useState<"progress" | "heatmap">(
+    "progress"
+  );
+
+  useEffect(() => {
+    fetch("/api/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload?.user?.role) {
+          setRole(payload.user.role as Role);
+          if (payload.user.role === "STAFF") {
+            setMode("personal");
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({ mode, period });
+      if (period === "custom") {
+        params.set("from", fromDate);
+        params.set("to", toDate);
+      }
+      const res = await fetch(`/api/dashboard?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(
+          err?.error ?? "Không thể tải dữ liệu bảng điều khiển."
+        );
+      }
+      const json = (await res.json()) as DashboardResponse;
+      setData(json);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Lỗi kết nối khi tải bảng điều khiển."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [mode, period, fromDate, toDate]);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
+
+  const isGuest = role === "GUEST";
+
+  function buildExportUrl(type: "docx" | "xlsx") {
+    const params = new URLSearchParams({ mode, period });
+    if (period === "custom") {
+      params.set("from", fromDate);
+      params.set("to", toDate);
+    }
+    return `/api/reports/${type}?${params.toString()}`;
+  }
+
+  return (
+    <div className="space-y-4 overflow-x-hidden sm:space-y-5">
+      {/* Top Control Bar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-surface-card p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="min-w-0">
+          <h1 className="text-base font-extrabold tracking-tight text-stone-900 sm:text-xl">
+            Bảng điều khiển Công việc &amp; KPI
+          </h1>
+          <p className="text-xs text-stone-600">
+            {data?.range?.label
+              ? `Kỳ báo cáo: ${data.range.label}`
+              : "Theo dõi tiến độ thời gian thực (UTC+7)"}
+          </p>
+        </div>
+
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          {/* 2-mode switcher */}
+          <div
+            role="group"
+            aria-label="Chế độ xem"
+            className="grid w-full grid-cols-2 rounded-lg border border-stone-200 bg-surface-muted p-0.5 sm:inline-flex sm:w-auto"
+          >
+            <button
+              type="button"
+              onClick={() => setMode("agency")}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
+                mode === "agency"
+                  ? "bg-accent text-white shadow-sm"
+                  : "text-stone-700 hover:text-stone-900"
+              }`}
+            >
+              <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Toàn cơ quan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("personal")}
+              className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
+                mode === "personal"
+                  ? "bg-accent text-white shadow-sm"
+                  : "text-stone-700 hover:text-stone-900"
+              }`}
+            >
+              <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Cá nhân</span>
+            </button>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchDashboard}
+            loading={loading}
+            icon={<RefreshCw className="h-3.5 w-3.5" />}
+            className="min-h-[40px] w-full sm:min-h-[36px] sm:w-auto"
+          >
+            Làm mới
+          </Button>
+
+          {!isGuest ? (
+            <Link href="/tasks/new" className="hidden sm:inline-block">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={<PlusCircle className="h-3.5 w-3.5" />}
+              >
+                Đăng ký / Giao việc
+              </Button>
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Period Filter & Quick Export Bar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-surface-card p-3 sm:p-3.5 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 md:pb-0">
+          {PERIOD_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setPeriod(opt.value)}
+              className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                period === opt.value
+                  ? "bg-stone-900 text-white"
+                  : "bg-surface-muted text-stone-700 hover:bg-stone-200"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {period === "custom" ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label="Từ ngày"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="min-h-[38px] flex-1 rounded-lg border border-stone-300 bg-surface-card px-2.5 text-xs text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:flex-none"
+            />
+            <span className="text-xs text-stone-500">đến</span>
+            <input
+              type="date"
+              aria-label="Đến ngày"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="min-h-[38px] flex-1 rounded-lg border border-stone-300 bg-surface-card px-2.5 text-xs text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:flex-none"
+            />
+          </div>
+        ) : null}
+
+        {/* Export buttons: strictly hidden for GUEST */}
+        {!isGuest ? (
+          <>
+            {/* Mobile Export Dropdown */}
+            <div className="relative md:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileExportOpen((prev) => !prev)}
+                aria-expanded={mobileExportOpen}
+                className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-surface-card px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Download className="h-4 w-4 text-accent" />
+                  <span>Xuất báo cáo (.docx / .xlsx)</span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-stone-500 transition-transform ${
+                    mobileExportOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {mobileExportOpen ? (
+                <div className="mt-1.5 grid grid-cols-2 gap-2 rounded-lg border border-stone-200 bg-surface-warm p-2">
+                  <a
+                    href={buildExportUrl("docx")}
+                    onClick={() => setMobileExportOpen(false)}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-surface-muted"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-accent" />
+                    <span>Xuất .docx</span>
+                  </a>
+                  <a
+                    href={buildExportUrl("xlsx")}
+                    onClick={() => setMobileExportOpen(false)}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 hover:bg-surface-muted"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
+                    <span>Xuất .xlsx KPI</span>
+                  </a>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Desktop Export Buttons */}
+            <div className="hidden shrink-0 items-center gap-2 md:flex">
+              <a
+                href={buildExportUrl("docx")}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <FileText className="h-3.5 w-3.5 text-accent" />
+                <span>Xuất .docx</span>
+                <Download className="h-3 w-3 text-stone-400" />
+              </a>
+              <a
+                href={buildExportUrl("xlsx")}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-300 bg-surface-card px-3 py-1.5 text-xs font-semibold text-stone-800 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-accent" />
+                <span>Xuất .xlsx KPI</span>
+                <Download className="h-3 w-3 text-stone-400" />
+              </a>
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      {/* Block 1: KPI Cards */}
+      <KpiCardsBlock
+        data={data?.kpiSummary}
+        loading={loading}
+        error={error}
+        onRetry={fetchDashboard}
+      />
+
+      {/* Blocks 2 & 3: Staff Progress + Workload Heatmap */}
+      {/* Mobile Quick Tab Switcher */}
+      <div className="space-y-3 md:hidden">
+        <div
+          role="tablist"
+          aria-label="Chuyển đổi Tiến độ và Nhiệt tải"
+          className="grid grid-cols-2 rounded-xl border border-stone-200 bg-surface-card p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileStaffTab === "progress"}
+            onClick={() => setMobileStaffTab("progress")}
+            className={`min-h-[40px] rounded-lg px-3 text-xs font-bold transition-colors ${
+              mobileStaffTab === "progress"
+                ? "bg-accent text-white"
+                : "text-stone-700 hover:bg-surface-muted"
+            }`}
+          >
+            Tiến độ
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileStaffTab === "heatmap"}
+            onClick={() => setMobileStaffTab("heatmap")}
+            className={`min-h-[40px] rounded-lg px-3 text-xs font-bold transition-colors ${
+              mobileStaffTab === "heatmap"
+                ? "bg-accent text-white"
+                : "text-stone-700 hover:bg-surface-muted"
+            }`}
+          >
+            Nhiệt tải
+          </button>
+        </div>
+
+        {mobileStaffTab === "progress" ? (
+          <StaffProgressBlock
+            items={data?.staffProgress}
+            loading={loading}
+            error={error}
+            onRetry={fetchDashboard}
+            onDrillDown={(staff) => setDrilldownStaff(staff)}
+          />
+        ) : (
+          <WorkloadHeatmapBlock
+            items={data?.workloadHeatmap}
+            loading={loading}
+            error={error}
+            onRetry={fetchDashboard}
+          />
+        )}
+      </div>
+
+      {/* Desktop 2-Column Grid */}
+      <div className="hidden gap-5 md:grid md:grid-cols-1 lg:grid-cols-2">
+        <StaffProgressBlock
+          items={data?.staffProgress}
+          loading={loading}
+          error={error}
+          onRetry={fetchDashboard}
+          onDrillDown={(staff) => setDrilldownStaff(staff)}
+        />
+        <WorkloadHeatmapBlock
+          items={data?.workloadHeatmap}
+          loading={loading}
+          error={error}
+          onRetry={fetchDashboard}
+        />
+      </div>
+
+      {/* Blocks 4 & 5: Hour Breakdown + Overdue Radar */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <HourBreakdownBlock
+          data={data?.hourBreakdown}
+          loading={loading}
+          error={error}
+          onRetry={fetchDashboard}
+        />
+        <OverdueRadarBlock
+          items={data?.overdueRadar}
+          loading={loading}
+          error={error}
+          onRetry={fetchDashboard}
+        />
+      </div>
+
+      {/* Block 6: Batch Approve (EXECUTIVE/DEPUTY) + Future Tasks */}
+      <BatchAndFutureBlock
+        role={role}
+        pendingReviewTasks={data?.pendingReviewTasks}
+        futureTasks={data?.futureTasks}
+        loading={loading}
+        error={error}
+        onRetry={fetchDashboard}
+        onBatchApproved={fetchDashboard}
+      />
+
+      {/* 1-Tap Staff Drill-down Modal */}
+      <StaffDrilldownModal
+        staff={drilldownStaff}
+        period={period}
+        from={fromDate}
+        to={toDate}
+        onClose={() => setDrilldownStaff(null)}
+      />
+    </div>
+  );
+}
