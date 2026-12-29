@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   BookOpenCheck,
   Calendar,
+  ChevronDown,
   Clock,
   Eye,
   PanelLeftClose,
@@ -48,7 +49,8 @@ export default function NewTaskPage() {
   const [showCatalogPanel, setShowCatalogPanel] = useState<boolean>(true);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [assigneeId, setAssigneeId] = useState("");
+  const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
+  const [assigneeDropdownOpen, setAssigneeDropdownOpen] = useState(false);
   const [scheduledDate, setScheduledDate] = useState(todayVN);
   const [startTime, setStartTime] = useState("08:00");
   const [dueTime, setDueTime] = useState("17:00");
@@ -75,7 +77,7 @@ export default function NewTaskPage() {
       const meData = await meRes.json();
       const currentUser: UserProfile = meData.user;
       setMe(currentUser);
-      setAssigneeId(currentUser.id);
+      setSelectedAssigneeIds([currentUser.id]);
 
       if (catRes.ok) {
         const catData = await catRes.json();
@@ -137,6 +139,11 @@ export default function NewTaskPage() {
       return;
     }
 
+    if (selectedAssigneeIds.length === 0) {
+      setSubmitError("Vui lòng chọn ít nhất 01 người thực hiện.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/tasks", {
@@ -146,7 +153,8 @@ export default function NewTaskPage() {
           title: title.trim(),
           description: description.trim(),
           catalogId: selectedCatalogId || null,
-          assigneeId,
+          assigneeId: selectedAssigneeIds[0],
+          assigneeIds: selectedAssigneeIds,
           scheduledDate: buildVietnamIsoString(scheduledDate, "00:00"),
           startAt: buildVietnamIsoString(scheduledDate, startTime),
           dueAt: buildVietnamIsoString(scheduledDate, dueTime),
@@ -174,7 +182,38 @@ export default function NewTaskPage() {
   }
 
   const isGuest = me?.role === "GUEST";
-  const canAssignOthers = me?.role === "EXECUTIVE" || me?.role === "DEPUTY";
+  const canAssignOthers =
+    me?.role === "EXECUTIVE" ||
+    me?.role === "DEPUTY" ||
+    Boolean(me?.permissions?.canAssignAll || me?.permissions?.canManageStaffTasks);
+
+  function toggleAssignee(id: string) {
+    setSelectedAssigneeIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function getAssigneeSummaryLabel(): string {
+    if (selectedAssigneeIds.length === 0) {
+      return "Chọn người thực hiện...";
+    }
+    const selectedUsers = users.filter((u) =>
+      selectedAssigneeIds.includes(u.id)
+    );
+    if (selectedUsers.length === 1) {
+      return `${selectedUsers[0].name} — ${selectedUsers[0].position}`;
+    }
+    if (selectedUsers.length > 1) {
+      const firstTwo = selectedUsers
+        .slice(0, 2)
+        .map((u) => u.name)
+        .join(", ");
+      return `Đã chọn ${selectedUsers.length} người (${firstTwo}${
+        selectedUsers.length > 2 ? "..." : ""
+      })`;
+    }
+    return `${me?.name ?? "Bản thân"}`;
+  }
 
   const filteredCatalog = catalog.filter((item) => {
     const q = catalogSearch.trim().toLowerCase();
@@ -383,32 +422,106 @@ export default function NewTaskPage() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="task-assignee"
-                      className="mb-1 block text-xs font-semibold text-stone-800"
-                    >
+                  <div className="relative">
+                    <label className="mb-1 block text-xs font-semibold text-stone-800">
                       Người thực hiện
                     </label>
-                    <select
-                      id="task-assignee"
-                      value={assigneeId}
-                      disabled={!canAssignOthers}
-                      onChange={(e) => setAssigneeId(e.target.value)}
-                      className="min-h-[40px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-sm text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:bg-surface-muted disabled:opacity-75"
-                    >
-                      {canAssignOthers ? (
-                        users.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name} — {u.position}
-                          </option>
-                        ))
-                      ) : (
-                        <option value={me?.id ?? ""}>
+                    {canAssignOthers ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAssigneeDropdownOpen((prev) => !prev)
+                          }
+                          aria-expanded={assigneeDropdownOpen}
+                          className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-surface-card px-3 text-left text-sm text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+                        >
+                          <span className="truncate">
+                            {getAssigneeSummaryLabel()}
+                          </span>
+                          <ChevronDown
+                            className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${
+                              assigneeDropdownOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {assigneeDropdownOpen ? (
+                          <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-stone-200 bg-surface-card p-3 shadow-lg">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-stone-100 pb-2">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedAssigneeIds(
+                                      users.map((u) => u.id)
+                                    )
+                                  }
+                                  className="rounded bg-stone-900 px-2 py-1 text-[11px] font-semibold text-white"
+                                >
+                                  Chọn tất cả ({users.length})
+                                </button>
+                                {me?.id ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedAssigneeIds([me.id])
+                                    }
+                                    className="rounded bg-surface-muted px-2 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-200"
+                                  >
+                                    Chỉ mình tôi
+                                  </button>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setAssigneeDropdownOpen(false)}
+                                className="rounded border border-stone-300 px-2 py-0.5 text-[11px] font-semibold text-stone-700 hover:bg-surface-muted"
+                              >
+                                Xong
+                              </button>
+                            </div>
+
+                            <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                              {users.map((u) => {
+                                const checked = selectedAssigneeIds.includes(
+                                  u.id
+                                );
+                                return (
+                                  <label
+                                    key={u.id}
+                                    className={`flex min-h-[36px] cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs transition-colors ${
+                                      checked
+                                        ? "bg-accent-soft/50 text-stone-900"
+                                        : "hover:bg-surface-warm text-stone-700"
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => toggleAssignee(u.id)}
+                                      className="h-4 w-4 shrink-0 accent-accent"
+                                    />
+                                    <span className="truncate font-semibold">
+                                      {u.name}
+                                    </span>
+                                    <span className="truncate text-[11px] text-stone-500">
+                                      — {u.position}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
+                      </>
+                    ) : (
+                      <div className="flex min-h-[40px] w-full items-center rounded-lg border border-stone-300 bg-surface-muted px-3 text-sm text-stone-700 opacity-85">
+                        <span className="truncate">
                           {me?.name ?? "Bản thân"} ({me?.position ?? ""})
-                        </option>
-                      )}
-                    </select>
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -551,8 +664,10 @@ export default function NewTaskPage() {
                     loading={submitting}
                     icon={<Send className="h-4 w-4" />}
                   >
-                    {canAssignOthers && assigneeId !== me?.id
-                      ? "Giao nhiệm vụ"
+                    {canAssignOthers &&
+                    (selectedAssigneeIds.length > 1 ||
+                      selectedAssigneeIds[0] !== me?.id)
+                      ? `Giao nhiệm vụ (${selectedAssigneeIds.length} người)`
                       : "Đăng ký nhiệm vụ"}
                   </Button>
                 </div>

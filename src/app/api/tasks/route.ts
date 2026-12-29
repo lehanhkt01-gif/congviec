@@ -127,22 +127,34 @@ export async function POST(req: NextRequest) {
         ? body.assigneeId.trim()
         : user.id;
 
-    const assignee = await prisma.user.findUnique({
-      where: { id: requestedAssigneeId },
-      select: { id: true, isActive: true, orgCode: true },
-    });
-    if (!assignee || !assignee.isActive) {
-      return NextResponse.json(
-        { error: "Người thực hiện không tồn tại hoặc đã bị khóa." },
-        { status: 400 }
-      );
-    }
+    const rawAssigneeIds: string[] = Array.isArray(body.assigneeIds)
+      ? body.assigneeIds
+          .filter((id: unknown): id is string => typeof id === "string" && id.trim().length > 0)
+          .map((id: string) => id.trim())
+      : [];
+    const targetAssigneeIds =
+      rawAssigneeIds.length > 0
+        ? Array.from(new Set(rawAssigneeIds))
+        : [requestedAssigneeId];
 
-    if (!canAssignTaskToUser(user, assignee)) {
-      throw new RbacError(
-        403,
-        "Bạn chưa được Thủ trưởng phân quyền thêm/giao việc cho cán bộ này."
-      );
+    for (const targetId of targetAssigneeIds) {
+      const assignee = await prisma.user.findUnique({
+        where: { id: targetId },
+        select: { id: true, isActive: true, orgCode: true },
+      });
+      if (!assignee || !assignee.isActive) {
+        return NextResponse.json(
+          { error: "Người thực hiện không tồn tại hoặc đã bị khóa." },
+          { status: 400 }
+        );
+      }
+
+      if (!canAssignTaskToUser(user, assignee)) {
+        throw new RbacError(
+          403,
+          "Bạn chưa được Thủ trưởng phân quyền thêm/giao việc cho cán bộ này."
+        );
+      }
     }
 
     const now = new Date();
@@ -198,56 +210,73 @@ export async function POST(req: NextRequest) {
 
     const yearStr = formatInTimeZone(now, VN_TIMEZONE, "yyyy");
     const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
-    const code = `CV-${yearStr}-${randomSuffix}-${Date.now().toString().slice(-3)}`;
+    const timeTail = Date.now().toString().slice(-3);
 
-    const created = await prisma.$transaction(async (tx) => {
-      const task = await tx.task.create({
-        data: {
-          code,
-          title,
-          description: description || title,
-          catalogId: typeof body.catalogId === "string" ? body.catalogId : null,
-          assigneeId: requestedAssigneeId,
-          creatorId: user.id,
-          scheduledDate,
-          startAt,
-          dueAt,
-          resultLockAt,
-          complexity,
-          hourType,
-          estimatedMinutes,
-          status: TaskStatus.SCHEDULED,
-        },
-        include: {
-          assignee: {
-            select: { id: true, name: true, position: true, role: true },
-          },
-          creator: {
-            select: { id: true, name: true, position: true, role: true },
-          },
-        },
-      });
+    const createdTasks = await prisma.$transaction(async (tx) => {
+      const results = [];
+      for (let i = 0; i < targetAssigneeIds.length; i++) {
+        const targetId = targetAssigneeIds[i];
+        const code =
+          targetAssigneeIds.length === 1
+            ? `CV-${yearStr}-${randomSuffix}-${timeTail}`
+            : `CV-${yearStr}-${randomSuffix}-${timeTail}-${i + 1}`;
 
-      await tx.auditLog.create({
-        data: {
-          actorId: user.id,
-          action: "CREATE_TASK",
-          entityType: "Task",
-          entityId: task.id,
-          details: {
-            code: task.code,
-            assigneeId: task.assigneeId,
-            scheduledDate: task.scheduledDate.toISOString(),
-            dueAt: task.dueAt.toISOString(),
-            resultLockAt: task.resultLockAt.toISOString(),
+        const task = await tx.task.create({
+          data: {
+            code,
+            title,
+            description: description || title,
+            catalogId: typeof body.catalogId === "string" ? body.catalogId : null,
+            assigneeId: targetId,
+            creatorId: user.id,
+            scheduledDate,
+            startAt,
+            dueAt,
+            resultLockAt,
+            complexity,
+            hourType,
+            estimatedMinutes,
+            status: TaskStatus.SCHEDULED,
           },
-        },
-      });
+          include: {
+            assignee: {
+              select: { id: true, name: true, position: true, role: true },
+            },
+            creator: {
+              select: { id: true, name: true, position: true, role: true },
+            },
+          },
+        });
 
-      return task;
+        await tx.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "CREATE_TASK",
+            entityType: "Task",
+            entityId: task.id,
+            details: {
+              code: task.code,
+              assigneeId: task.assigneeId,
+              scheduledDate: task.scheduledDate.toISOString(),
+              dueAt: task.dueAt.toISOString(),
+              resultLockAt: task.resultLockAt.toISOString(),
+            },
+          },
+        });
+
+        results.push(task);
+      }
+      return results;
     });
 
-    return NextResponse.json({ task: created }, { status: 201 });
+    return NextResponse.json(
+      {
+        task: createdTasks[0],
+        tasks: createdTasks,
+        count: createdTasks.length,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     return handleApiError(error);
   }
