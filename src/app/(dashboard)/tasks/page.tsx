@@ -411,12 +411,6 @@ export default function TasksPage() {
                 {!isGuest ? (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
-                      {defLocked ? (
-                        <span className="inline-flex items-center gap-1 font-medium text-stone-600">
-                          <Lock className="h-3 w-3" /> Đã khóa sửa/xóa gốc (quá
-                          hạn)
-                        </span>
-                      ) : null}
                       {resLocked &&
                       task.status !== "COMPLETED" &&
                       task.status !== "COMPLETED_OVERDUE" ? (

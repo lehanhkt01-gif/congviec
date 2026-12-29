@@ -37,7 +37,7 @@ export function TaskStatusBadge({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {status === "COMPLETED" ? (
-        <Badge tone="ink">
+        <Badge tone="blue">
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
           <span>{info.label}</span>
         </Badge>
