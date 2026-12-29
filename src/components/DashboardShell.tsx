@@ -119,33 +119,78 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-surface-warm pb-20 md:pb-8">
-      {/* Top Hallmark Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-surface-card/95 backdrop-blur">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b-2 border-blue-500 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Link
-              href="/dashboard"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-extrabold tracking-tight text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
-            >
-              ES
-            </Link>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-sm font-bold tracking-tight text-stone-900 md:hidden">
-                  UBMTTQ Ea Súp
-                </span>
-                <span className="hidden truncate text-sm font-bold tracking-tight text-stone-900 md:inline">
-                  UBMTTQ xã Ea Súp
-                </span>
-                <span className="hidden rounded border border-stone-300 bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 md:inline-block">
-                  A15.131.04
-                </span>
-              </div>
-              <p className="hidden truncate text-[11px] text-stone-500 md:block">
-                Quản lý Công việc &amp; KPI (NĐ 335/2025)
-              </p>
+          <Link
+            href="/dashboard"
+            className="group flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          >
+            {/* Blue Rounded Square Emblem (MTTQ Lotus + Star) */}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 shadow-sm">
+              <svg
+                viewBox="0 0 36 36"
+                className="h-7 w-7 text-white"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="13"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                <polygon
+                  points="18,8.5 19.3,12.2 23.2,12.2 20,14.5 21.2,18.2 18,16 14.8,18.2 16,14.5 12.8,12.2 16.7,12.2"
+                  fill="currentColor"
+                />
+                <path
+                  d="M18 19.5C16.2 21.5 15.5 24 18 27.5C20.5 24 19.8 21.5 18 19.5Z"
+                  fill="currentColor"
+                />
+                <path
+                  d="M15.8 26.8C12.2 25.2 10.5 22.5 11.2 19.2C13.6 20.4 15.4 22.8 16.2 26.4Z"
+                  fill="currentColor"
+                />
+                <path
+                  d="M20.2 26.8C23.8 25.2 25.5 22.5 24.8 19.2C22.4 20.4 20.6 22.8 19.8 26.4Z"
+                  fill="currentColor"
+                />
+              </svg>
             </div>
-          </div>
+
+            <span className="h-6 w-px shrink-0 bg-stone-300" aria-hidden="true" />
+
+            {/* Wordmark: KPI MẶT TRẬN */}
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              <span className="text-lg font-black tracking-tight text-blue-600 sm:text-xl">
+                KPI
+              </span>
+              <span className="truncate text-lg font-black tracking-tight text-[#0B245B] sm:text-xl">
+                MẶT TRẬN
+              </span>
+            </div>
+
+            {/* Subtle rising chart accent */}
+            <svg
+              viewBox="0 0 36 28"
+              className="hidden h-6 w-7 shrink-0 text-blue-300/80 sm:block"
+              fill="none"
+              aria-hidden="true"
+            >
+              <rect x="4" y="17" width="6" height="9" rx="1" fill="currentColor" />
+              <rect x="13" y="13" width="6" height="13" rx="1" fill="currentColor" />
+              <rect x="22" y="9" width="6" height="17" rx="1" fill="currentColor" />
+              <path
+                d="M4 13C12 12 20 8 29 2.5M29 2.5H23.5M29 2.5V7.5"
+                stroke="#93C5FD"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </Link>
 
           {/* Desktop Navigation */}
           <nav
