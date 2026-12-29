@@ -58,10 +58,17 @@ export async function GET(req: NextRequest) {
       where:
         user.role === Role.STAFF
           ? { id: user.id }
-          : { isActive: true, role: { not: Role.GUEST } },
-      select: { id: true, name: true, position: true },
+          : { isActive: true, deletedAt: null, role: { not: Role.GUEST } },
+      select: { id: true, name: true, position: true, role: true },
       orderBy: [{ role: "asc" }, { name: "asc" }],
     });
+
+    const activeExecutive =
+      users.find((u) => u.role === Role.EXECUTIVE) ??
+      (await prisma.user.findFirst({
+        where: { role: Role.EXECUTIVE, isActive: true, deletedAt: null },
+        select: { name: true },
+      }));
 
     const userSummaries = users.map((u) => {
       const userTasks = tasks.filter((t) => t.assigneeId === u.id);
@@ -74,6 +81,7 @@ export async function GET(req: NextRequest) {
 
     const buffer = await generateReportDocx({
       periodLabel: range.label,
+      signerName: activeExecutive?.name ?? "Lê Hồng Hạnh",
       tasks: tasks.map((t) => ({
         id: t.id,
         code: t.code,

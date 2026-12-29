@@ -384,7 +384,7 @@ export async function generateReportDocx(
                         size: SIZE_13PT,
                         spacingAfter: 600,
                       }),
-                      bwParagraph(input.signerName ?? "Nguyễn Văn Minh", {
+                      bwParagraph(input.signerName ?? "Lê Hồng Hạnh", {
                         bold: true,
                         alignment: AlignmentType.CENTER,
                         size: SIZE_13PT,
