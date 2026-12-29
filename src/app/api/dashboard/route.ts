@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
         role: true,
         weeklyHoursQuota: true,
       },
-      orderBy: [{ role: "asc" }, { name: "asc" }],
+      orderBy: [{ sortOrder: "asc" }, { role: "asc" }, { name: "asc" }],
     });
 
     const overallKpi = calculateUserKpiSummary(user.id, tasks);

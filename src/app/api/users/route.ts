@@ -21,6 +21,7 @@ const EXECUTIVE_USER_SELECT = {
   vtvlCode: true,
   orgCode: true,
   weeklyHoursQuota: true,
+  sortOrder: true,
   isActive: true,
   mustChangePassword: true,
   permissions: true,
@@ -50,7 +51,12 @@ export async function GET() {
     if (sessionUser.role === Role.EXECUTIVE) {
       const users = await prisma.user.findMany({
         select: EXECUTIVE_USER_SELECT,
-        orderBy: [{ isActive: "desc" }, { role: "asc" }, { name: "asc" }],
+        orderBy: [
+          { isActive: "desc" },
+          { sortOrder: "asc" },
+          { role: "asc" },
+          { name: "asc" },
+        ],
       });
       return NextResponse.json({ users });
     }
@@ -68,8 +74,9 @@ export async function GET() {
         position: true,
         role: true,
         orgCode: true,
+        sortOrder: true,
       },
-      orderBy: [{ role: "asc" }, { name: "asc" }],
+      orderBy: [{ sortOrder: "asc" }, { role: "asc" }, { name: "asc" }],
     });
 
     return NextResponse.json({ users });

@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Role, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/auth";
-import { canApproveTask, requireRole } from "@/lib/rbac";
+import { canApproveTask, RbacError, requireRole } from "@/lib/rbac";
 import { calculateOverdueMinutes } from "@/lib/time-guard";
 import { handleApiError } from "@/app/api/_lib/response";
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requireRole([Role.EXECUTIVE, Role.DEPUTY]);
+    const user = await requireRole([Role.EXECUTIVE, Role.DEPUTY, Role.STAFF]);
+    if (user.role === Role.STAFF && !user.permissions?.canApprove) {
+      throw new RbacError(
+        403,
+        "Bạn chưa được Thủ trưởng phân quyền duyệt công việc theo lô."
+      );
+    }
     const body = await req.json();
 
     const taskIds: string[] = Array.isArray(body.taskIds)

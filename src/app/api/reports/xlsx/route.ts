@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
           ? { id: user.id }
           : { isActive: true, role: { not: Role.GUEST } },
       select: { id: true, name: true, position: true },
-      orderBy: [{ role: "asc" }, { name: "asc" }],
+      orderBy: [{ sortOrder: "asc" }, { role: "asc" }, { name: "asc" }],
     });
 
     const userSummaries = users.map((u) => {

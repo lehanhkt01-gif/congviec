@@ -179,6 +179,20 @@ export function canEditTaskDefinition(
     return true;
   }
 
+  // STAFF with explicit canManageStaffTasks permission can edit/delete within scope
+  if (user.role === Role.STAFF && user.permissions?.canManageStaffTasks) {
+    const perms = user.permissions;
+    if (
+      perms.scope === "ORG" &&
+      task.assigneeOrgCode &&
+      user.orgCode &&
+      task.assigneeOrgCode !== user.orgCode
+    ) {
+      return false;
+    }
+    return true;
+  }
+
   return task.creatorId === user.id && task.assigneeId === user.id;
 }
 
@@ -198,7 +212,7 @@ export function canAssignTaskToUser(
   if (targetUser.id === user.id) {
     return true;
   }
-  if (user.role === Role.DEPUTY) {
+  if (user.role === Role.DEPUTY || user.role === Role.STAFF) {
     const perms = user.permissions;
     if (!perms?.canAssignAll && !perms?.canManageStaffTasks) {
       return false;
@@ -244,14 +258,22 @@ export function canSubmitResult(
  * Only EXECUTIVE and DEPUTY may approve; GUEST and STAFF are forbidden.
  */
 export function canApproveTask(
-  user: Pick<SessionUser, "id" | "role">,
+  user: Pick<SessionUser, "id" | "role" | "permissions">,
   task: {
     assigneeId: string;
     approverId?: string | null;
   }
 ): boolean {
-  if (user.role === Role.GUEST || user.role === Role.STAFF) {
+  if (user.role === Role.GUEST) {
     return false;
+  }
+
+  if (user.role === Role.STAFF) {
+    // STAFF can never self-approve their own task; only approve others' tasks if explicitly granted canApprove
+    if (task.assigneeId === user.id) {
+      return false;
+    }
+    return Boolean(user.permissions?.canApprove);
   }
 
   if (user.role === Role.EXECUTIVE) {

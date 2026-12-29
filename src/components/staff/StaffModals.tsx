@@ -3,12 +3,16 @@
 import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   KeyRound,
   ShieldCheck,
   Trash2,
   UserPlus,
 } from "lucide-react";
 import type { DeputyPermissions, Role, UserItem } from "@/components/types";
+import { getRoleLabel } from "@/components/utils/time";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import {
@@ -335,8 +339,18 @@ export function DeputyPermissionsModal({
 
   useEffect(() => {
     if (staff) {
+      const baseDefaults: DeputyPermissions =
+        staff.role === "DEPUTY"
+          ? DEFAULT_DEPUTY_PERMISSIONS
+          : {
+              scope: "ORG",
+              canApprove: false,
+              canExportReport: false,
+              canAssignAll: false,
+              canManageStaffTasks: false,
+            };
       setPermissions({
-        ...DEFAULT_DEPUTY_PERMISSIONS,
+        ...baseDefaults,
         ...(staff.permissions ?? {}),
       });
       setError(null);
@@ -372,7 +386,13 @@ export function DeputyPermissionsModal({
     <Modal
       open={Boolean(staff)}
       onClose={onClose}
-      title={staff ? `Phân quyền Phó Thủ trưởng` : ""}
+      title={
+        staff
+          ? staff.role === "DEPUTY"
+            ? "Phân quyền Phó Thủ trưởng"
+            : "Phân quyền Cán bộ"
+          : ""
+      }
       subtitle={staff ? `${staff.name} — ${staff.position}` : undefined}
     >
       <form onSubmit={handleSave} className="space-y-4">
@@ -742,6 +762,157 @@ export function DeleteStaffModal({
             className="w-full sm:w-auto"
           >
             Xác nhận Khóa / Xóa
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ==================== REORDER STAFF MODAL ==================== */
+export function ReorderStaffModal({
+  open,
+  users,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  users: UserItem[];
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const [orderedList, setOrderedList] = useState<UserItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setOrderedList(users.filter((u) => u.role !== "EXECUTIVE"));
+      setError(null);
+    }
+  }, [open, users]);
+
+  function moveItem(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= orderedList.length) return;
+    setOrderedList((prev) => {
+      const next = [...prev];
+      const temp = next[index];
+      next[index] = next[target];
+      next[target] = temp;
+      return next;
+    });
+  }
+
+  async function handleSave() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/users/reorder", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderedIds: orderedList.map((u) => u.id),
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(payload?.error ?? "Không thể lưu thứ tự danh sách.");
+        return;
+      }
+      onSaved("Đã cập nhật thứ tự hiển thị danh sách toàn cơ quan.");
+      onClose();
+    } catch {
+      setError("Lỗi kết nối khi lưu thứ tự.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Sắp xếp thứ tự danh sách toàn cơ quan"
+      subtitle="Thủ trưởng đơn vị luôn cố định ở vị trí đầu tiên; sắp xếp thứ tự cho các thành viên còn lại"
+    >
+      <div className="space-y-3">
+        {error ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-accent/30 bg-accent-soft p-3 text-xs text-accent"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        ) : null}
+
+        <div className="max-h-[400px] space-y-1.5 overflow-y-auto pr-1">
+          {orderedList.map((item, idx) => (
+            <div
+              key={item.id}
+              className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-surface-warm px-3 py-2"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-200 text-[11px] font-bold text-stone-800">
+                  {idx + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-stone-900">
+                    {item.name}{" "}
+                    <span className="font-normal text-stone-500">
+                      ({getRoleLabel(item.role)})
+                    </span>
+                  </p>
+                  <p className="truncate text-[11px] text-stone-600">
+                    {item.position}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => moveItem(idx, -1)}
+                  aria-label={`Đưa ${item.name} lên`}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-surface-card text-stone-700 hover:bg-surface-muted disabled:opacity-35"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === orderedList.length - 1}
+                  onClick={() => moveItem(idx, 1)}
+                  aria-label={`Đưa ${item.name} xuống`}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-stone-300 bg-surface-card text-stone-700 hover:bg-surface-muted disabled:opacity-35"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-col-reverse gap-2 border-t border-stone-200 pt-3 sm:flex-row sm:justify-end">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={onClose}
+            disabled={loading}
+            className="w-full sm:w-auto"
+          >
+            Hủy
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            loading={loading}
+            onClick={handleSave}
+            icon={<ArrowUpDown className="h-4 w-4" />}
+            className="w-full sm:w-auto"
+          >
+            Lưu thứ tự
           </Button>
         </div>
       </div>

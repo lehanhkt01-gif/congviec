@@ -50,6 +50,7 @@ export interface UserProfile {
   vtvlCode?: string | null;
   orgCode?: string;
   weeklyHoursQuota?: number;
+  sortOrder?: number;
   isActive?: boolean;
   deletedAt?: string | null;
   mustChangePassword?: boolean;

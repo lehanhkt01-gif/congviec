@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpDown,
   CheckCircle2,
   Edit3,
   KeyRound,
@@ -29,6 +30,7 @@ import {
 import {
   DeleteStaffModal,
   DeputyPermissionsModal,
+  ReorderStaffModal,
   ResetPasswordModal,
   StaffFormModal,
 } from "@/components/staff/StaffModals";
@@ -51,6 +53,7 @@ export default function StaffManagementPage() {
   const [permStaff, setPermStaff] = useState<UserItem | null>(null);
   const [resetStaff, setResetStaff] = useState<UserItem | null>(null);
   const [deleteStaff, setDeleteStaff] = useState<UserItem | null>(null);
+  const [reorderOpen, setReorderOpen] = useState(false);
 
   const [autoApproveSelf, setAutoApproveSelf] = useState<boolean>(false);
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
@@ -221,6 +224,16 @@ export default function StaffManagementPage() {
           <Button
             variant="secondary"
             size="sm"
+            onClick={() => setReorderOpen(true)}
+            disabled={loading || users.length < 2}
+            icon={<ArrowUpDown className="h-3.5 w-3.5" />}
+            className="w-full sm:w-auto"
+          >
+            Sắp xếp thứ tự
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={fetchUsers}
             loading={loading}
             icon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -379,8 +392,11 @@ export default function StaffManagementPage() {
               <tbody className="divide-y divide-stone-200">
                 {filteredUsers.map((staff) => {
                   const active = staff.isActive !== false && !staff.deletedAt;
+                  const canGrantPerm =
+                    staff.role === "DEPUTY" || staff.role === "STAFF";
                   const permTags =
-                    staff.role === "DEPUTY"
+                    staff.role === "DEPUTY" ||
+                    (staff.role === "STAFF" && Boolean(staff.permissions))
                       ? summarizeDeputyPermissions(staff.permissions)
                       : [];
                   return (
@@ -421,7 +437,7 @@ export default function StaffManagementPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3 align-top">
-                        {staff.role === "DEPUTY" ? (
+                        {permTags.length > 0 ? (
                           <div className="flex max-w-[200px] flex-wrap gap-1">
                             {permTags.map((tag) => (
                               <span
@@ -461,7 +477,7 @@ export default function StaffManagementPage() {
                           >
                             Sửa
                           </Button>
-                          {staff.role === "DEPUTY" ? (
+                          {canGrantPerm ? (
                             <Button
                               variant="secondary"
                               size="sm"
@@ -501,8 +517,11 @@ export default function StaffManagementPage() {
         <div className="space-y-3 md:hidden">
           {filteredUsers.map((staff) => {
             const active = staff.isActive !== false && !staff.deletedAt;
+            const canGrantPerm =
+              staff.role === "DEPUTY" || staff.role === "STAFF";
             const permTags =
-              staff.role === "DEPUTY"
+              staff.role === "DEPUTY" ||
+              (staff.role === "STAFF" && Boolean(staff.permissions))
                 ? summarizeDeputyPermissions(staff.permissions)
                 : [];
             return (
@@ -575,7 +594,7 @@ export default function StaffManagementPage() {
                   >
                     Sửa
                   </Button>
-                  {staff.role === "DEPUTY" ? (
+                  {canGrantPerm ? (
                     <Button
                       variant="secondary"
                       size="sm"
@@ -596,7 +615,7 @@ export default function StaffManagementPage() {
                       Đặt lại MK
                     </Button>
                   )}
-                  {staff.role === "DEPUTY" ? (
+                  {canGrantPerm ? (
                     <Button
                       variant="secondary"
                       size="sm"
@@ -613,7 +632,7 @@ export default function StaffManagementPage() {
                     onClick={() => setDeleteStaff(staff)}
                     icon={<Trash2 className="h-3.5 w-3.5" />}
                     className={`min-h-[44px] w-full ${
-                      staff.role !== "DEPUTY" ? "col-span-2" : ""
+                      !canGrantPerm ? "col-span-2" : ""
                     }`}
                   >
                     Khóa / Xóa
@@ -652,6 +671,13 @@ export default function StaffManagementPage() {
         staff={deleteStaff}
         onClose={() => setDeleteStaff(null)}
         onDeleted={showSuccessToast}
+      />
+
+      <ReorderStaffModal
+        open={reorderOpen}
+        users={users}
+        onClose={() => setReorderOpen(false)}
+        onSaved={showSuccessToast}
       />
     </div>
   );

@@ -127,14 +127,6 @@ export async function POST(req: NextRequest) {
         ? body.assigneeId.trim()
         : user.id;
 
-    // STAFF can only self-register tasks for themselves
-    if (user.role === Role.STAFF && requestedAssigneeId !== user.id) {
-      throw new RbacError(
-        403,
-        "Cán bộ chỉ được đăng ký nhiệm vụ cho chính mình, không được giao việc cho người khác."
-      );
-    }
-
     const assignee = await prisma.user.findUnique({
       where: { id: requestedAssigneeId },
       select: { id: true, isActive: true, orgCode: true },

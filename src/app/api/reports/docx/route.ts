@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
           ? { id: user.id }
           : { isActive: true, deletedAt: null, role: { not: Role.GUEST } },
       select: { id: true, name: true, position: true, role: true },
-      orderBy: [{ role: "asc" }, { name: "asc" }],
+      orderBy: [{ sortOrder: "asc" }, { role: "asc" }, { name: "asc" }],
     });
 
     const activeExecutive =

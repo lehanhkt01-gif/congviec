@@ -49,6 +49,7 @@ model User {
   vtvlCode           String?
   orgCode            String    @default("MTTQ")
   weeklyHoursQuota   Float     @default(40)
+  sortOrder          Int       @default(100)
   keycloakId         String?   @unique
   passwordHash       String?
   isActive           Boolean   @default(true)
