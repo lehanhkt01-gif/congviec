@@ -48,9 +48,12 @@ const STATUS_FILTERS: { value: "ALL" | TaskStatus; label: string }[] = [
   { value: "RETURNED", label: "Trả lại" },
 ];
 
+const VIEW_MODE_STORAGE_KEY = "easup_view_mode";
+
 export default function TasksPage() {
   const [me, setMe] = useState<UserProfile | null>(null);
-  const [mode, setMode] = useState<DashboardMode>("agency");
+  const [mode, setMode] = useState<DashboardMode>("personal");
+  const [modeReady, setModeReady] = useState<boolean>(false);
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [statusFilter, setStatusFilter] = useState<"ALL" | TaskStatus>("ALL");
   const [search, setSearch] = useState("");
@@ -65,18 +68,35 @@ export default function TasksPage() {
   const [reviewingTask, setReviewingTask] = useState<TaskItem | null>(null);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (saved === "agency" || saved === "personal") {
+        setMode(saved);
+      }
+    } catch {
+      // Ignore storage access errors
+    } finally {
+      setModeReady(true);
+    }
+
     fetch("/api/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         if (payload?.user) {
           setMe(payload.user);
-          if (payload.user.role === "STAFF") {
-            setMode("personal");
-          }
         }
       })
       .catch(() => {});
   }, []);
+
+  function handleModeChange(nextMode: DashboardMode) {
+    setMode(nextMode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 
   const fetchTasks = useCallback(async () => {
     setLoading(true);
@@ -105,8 +125,9 @@ export default function TasksPage() {
   }, [mode, period, statusFilter]);
 
   useEffect(() => {
+    if (!modeReady) return;
     fetchTasks();
-  }, [fetchTasks]);
+  }, [fetchTasks, modeReady]);
 
   const isGuest = me?.role === "GUEST";
   const isLeader = me?.role === "EXECUTIVE" || me?.role === "DEPUTY";
@@ -138,7 +159,7 @@ export default function TasksPage() {
           <div className="grid w-full grid-cols-2 rounded-lg border border-stone-200 bg-surface-muted p-0.5 sm:inline-flex sm:w-auto">
             <button
               type="button"
-              onClick={() => setMode("agency")}
+              onClick={() => handleModeChange("agency")}
               className={`min-h-[38px] rounded-md px-3 text-xs font-bold transition-colors sm:min-h-[34px] ${
                 mode === "agency"
                   ? "bg-accent text-white"
@@ -149,7 +170,7 @@ export default function TasksPage() {
             </button>
             <button
               type="button"
-              onClick={() => setMode("personal")}
+              onClick={() => handleModeChange("personal")}
               className={`min-h-[38px] rounded-md px-3 text-xs font-bold transition-colors sm:min-h-[34px] ${
                 mode === "personal"
                   ? "bg-accent text-white"

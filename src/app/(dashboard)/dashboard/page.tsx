@@ -40,9 +40,12 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
   { value: "custom", label: "Tùy chọn" },
 ];
 
+const VIEW_MODE_STORAGE_KEY = "easup_view_mode";
+
 export default function DashboardPage() {
   const [role, setRole] = useState<Role>("STAFF");
-  const [mode, setMode] = useState<DashboardMode>("agency");
+  const [mode, setMode] = useState<DashboardMode>("personal");
+  const [modeReady, setModeReady] = useState<boolean>(false);
   const [period, setPeriod] = useState<ReportPeriod>("month");
   const [fromDate, setFromDate] = useState<string>(() => getTodayVietnamISO());
   const [toDate, setToDate] = useState<string>(() => getTodayVietnamISO());
@@ -59,18 +62,35 @@ export default function DashboardPage() {
   );
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (saved === "agency" || saved === "personal") {
+        setMode(saved);
+      }
+    } catch {
+      // Ignore storage access errors
+    } finally {
+      setModeReady(true);
+    }
+
     fetch("/api/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         if (payload?.user?.role) {
           setRole(payload.user.role as Role);
-          if (payload.user.role === "STAFF") {
-            setMode("personal");
-          }
         }
       })
       .catch(() => {});
   }, []);
+
+  function handleModeChange(nextMode: DashboardMode) {
+    setMode(nextMode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
@@ -104,8 +124,9 @@ export default function DashboardPage() {
   }, [mode, period, fromDate, toDate]);
 
   useEffect(() => {
+    if (!modeReady) return;
     fetchDashboard();
-  }, [fetchDashboard]);
+  }, [fetchDashboard, modeReady]);
 
   const isGuest = role === "GUEST";
 
@@ -142,7 +163,7 @@ export default function DashboardPage() {
           >
             <button
               type="button"
-              onClick={() => setMode("agency")}
+              onClick={() => handleModeChange("agency")}
               className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
                 mode === "agency"
                   ? "bg-accent text-white shadow-sm"
@@ -154,7 +175,7 @@ export default function DashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => setMode("personal")}
+              onClick={() => handleModeChange("personal")}
               className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
                 mode === "personal"
                   ? "bg-accent text-white shadow-sm"
