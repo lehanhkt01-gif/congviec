@@ -306,18 +306,25 @@ export default function TasksPage() {
               task.status
             );
 
-            const canDeputyManage =
-              me?.role === "DEPUTY" &&
-              (me?.id === task.creatorId ||
-                me?.id === task.assigneeId ||
+            const within24h =
+              Date.now() - new Date(task.createdAt).getTime() <=
+              24 * 60 * 60 * 1000;
+
+            const hasManagePerm =
+              me?.role === "EXECUTIVE" ||
+              ((me?.role === "DEPUTY" || me?.role === "STAFF") &&
                 Boolean(me?.permissions?.canManageStaffTasks));
 
             const canEditDef =
               !isGuest &&
-              !defLocked &&
-              (me?.role === "EXECUTIVE" ||
-                canDeputyManage ||
-                (me?.id === task.creatorId && me?.id === task.assigneeId));
+              (hasManagePerm ||
+                (me?.id === task.creatorId && within24h) ||
+                (!defLocked &&
+                  ((me?.role === "DEPUTY" &&
+                    (me?.id === task.creatorId ||
+                      me?.id === task.assigneeId)) ||
+                    (me?.id === task.creatorId &&
+                      me?.id === task.assigneeId))));
 
             const canSubmit =
               !isGuest &&

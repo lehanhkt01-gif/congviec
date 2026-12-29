@@ -71,9 +71,15 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
+    const now = new Date();
+    const within24h =
+      existing.createdAt instanceof Date &&
+      now.getTime() - existing.createdAt.getTime() <= 24 * 60 * 60 * 1000;
+
     if (
       !canEditTaskDefinition(user, {
         ...existing,
+        within24h,
         assigneeOrgCode: existing.assignee?.orgCode ?? null,
       })
     ) {
@@ -83,8 +89,14 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
       );
     }
 
-    const now = new Date();
-    assertDefinitionEditable(existing, now);
+    const hasManageOverride =
+      user.role === Role.EXECUTIVE ||
+      ((user.role === Role.DEPUTY || user.role === Role.STAFF) &&
+        Boolean(user.permissions?.canManageStaffTasks));
+
+    if (!hasManageOverride && !(within24h && existing.creatorId === user.id)) {
+      assertDefinitionEditable(existing, now);
+    }
 
     const body = await req.json();
     const nextDueAt = body.dueAt ? new Date(body.dueAt) : existing.dueAt;
@@ -199,16 +211,29 @@ export async function DELETE(_req: NextRequest, context: RouteContext) {
       );
     }
 
+    const now = new Date();
+    const within24h =
+      existing.createdAt instanceof Date &&
+      now.getTime() - existing.createdAt.getTime() <= 24 * 60 * 60 * 1000;
+
     if (
       !canEditTaskDefinition(user, {
         ...existing,
+        within24h,
         assigneeOrgCode: existing.assignee?.orgCode ?? null,
       })
     ) {
       throw new RbacError(403, "Bạn không có quyền xóa nhiệm vụ này.");
     }
 
-    assertDefinitionEditable(existing, new Date());
+    const hasManageOverride =
+      user.role === Role.EXECUTIVE ||
+      ((user.role === Role.DEPUTY || user.role === Role.STAFF) &&
+        Boolean(user.permissions?.canManageStaffTasks));
+
+    if (!hasManageOverride && !(within24h && existing.creatorId === user.id)) {
+      assertDefinitionEditable(existing, now);
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.task.delete({ where: { id } });

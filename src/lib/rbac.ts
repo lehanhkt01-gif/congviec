@@ -150,9 +150,10 @@ export function canEditTaskDefinition(
     creatorId: string;
     isDefinitionLocked?: boolean;
     assigneeOrgCode?: string | null;
+    within24h?: boolean;
   }
 ): boolean {
-  if (user.role === Role.GUEST || task.isDefinitionLocked) {
+  if (user.role === Role.GUEST) {
     return false;
   }
 
@@ -160,14 +161,11 @@ export function canEditTaskDefinition(
     return true;
   }
 
-  if (user.role === Role.DEPUTY) {
-    if (task.creatorId === user.id || task.assigneeId === user.id) {
-      return true;
-    }
+  if (
+    (user.role === Role.DEPUTY || user.role === Role.STAFF) &&
+    user.permissions?.canManageStaffTasks
+  ) {
     const perms = user.permissions;
-    if (!perms?.canManageStaffTasks) {
-      return false;
-    }
     if (
       perms.scope === "ORG" &&
       task.assigneeOrgCode &&
@@ -179,18 +177,17 @@ export function canEditTaskDefinition(
     return true;
   }
 
-  // STAFF with explicit canManageStaffTasks permission can edit/delete within scope
-  if (user.role === Role.STAFF && user.permissions?.canManageStaffTasks) {
-    const perms = user.permissions;
-    if (
-      perms.scope === "ORG" &&
-      task.assigneeOrgCode &&
-      user.orgCode &&
-      task.assigneeOrgCode !== user.orgCode
-    ) {
-      return false;
-    }
+  // Within 24h of creation, creator can always edit/delete their own created task
+  if (task.within24h && task.creatorId === user.id) {
     return true;
+  }
+
+  if (task.isDefinitionLocked) {
+    return false;
+  }
+
+  if (user.role === Role.DEPUTY) {
+    return task.creatorId === user.id || task.assigneeId === user.id;
   }
 
   return task.creatorId === user.id && task.assigneeId === user.id;
