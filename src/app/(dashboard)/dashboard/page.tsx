@@ -4,13 +4,12 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building2,
+  Calendar,
   ChevronDown,
   Download,
   FileSpreadsheet,
   FileText,
-  Filter,
   PlusCircle,
-  RefreshCw,
   User,
 } from "lucide-react";
 import type {
@@ -39,6 +38,17 @@ const PERIOD_OPTIONS: { value: ReportPeriod; label: string }[] = [
 ];
 
 const VIEW_MODE_STORAGE_KEY = "easup_view_mode";
+const PERIOD_STORAGE_KEY = "easup_report_period";
+const FROM_DATE_STORAGE_KEY = "easup_report_from";
+const TO_DATE_STORAGE_KEY = "easup_report_to";
+
+const VALID_PERIODS = new Set<ReportPeriod>([
+  "day",
+  "week",
+  "month",
+  "year",
+  "custom",
+]);
 
 export default function DashboardPage() {
   const [role, setRole] = useState<Role>("STAFF");
@@ -65,10 +75,20 @@ export default function DashboardPage() {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-      if (saved === "agency" || saved === "personal") {
-        setMode(saved);
+      const savedMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (savedMode === "agency" || savedMode === "personal") {
+        setMode(savedMode);
       }
+      const savedPeriod = window.localStorage.getItem(
+        PERIOD_STORAGE_KEY
+      ) as ReportPeriod | null;
+      if (savedPeriod && VALID_PERIODS.has(savedPeriod)) {
+        setPeriod(savedPeriod);
+      }
+      const savedFrom = window.localStorage.getItem(FROM_DATE_STORAGE_KEY);
+      if (savedFrom) setFromDate(savedFrom);
+      const savedTo = window.localStorage.getItem(TO_DATE_STORAGE_KEY);
+      if (savedTo) setToDate(savedTo);
     } catch {
       // Ignore storage access errors
     } finally {
@@ -89,6 +109,33 @@ export default function DashboardPage() {
     setMode(nextMode);
     try {
       window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  function handlePeriodChange(nextPeriod: ReportPeriod) {
+    setPeriod(nextPeriod);
+    try {
+      window.localStorage.setItem(PERIOD_STORAGE_KEY, nextPeriod);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  function handleFromDateChange(nextFrom: string) {
+    setFromDate(nextFrom);
+    try {
+      window.localStorage.setItem(FROM_DATE_STORAGE_KEY, nextFrom);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
+  function handleToDateChange(nextTo: string) {
+    setToDate(nextTo);
+    try {
+      window.localStorage.setItem(TO_DATE_STORAGE_KEY, nextTo);
     } catch {
       // Ignore storage access errors
     }
@@ -213,17 +260,6 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={fetchDashboard}
-            loading={loading}
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            className="min-h-[40px] w-full sm:min-h-[36px] sm:w-auto"
-          >
-            Làm mới
-          </Button>
-
           {!isGuest ? (
             <Link href="/tasks/new" className="hidden sm:inline-block">
               <Button
@@ -241,50 +277,55 @@ export default function DashboardPage() {
       {/* Period Filter & Quick Export Bar */}
       <div className="space-y-3 rounded-xl border border-stone-200 bg-surface-card p-3 sm:p-3.5">
         <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
-          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 md:flex-wrap md:overflow-visible md:pb-0">
-            {PERIOD_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setPeriod(opt.value)}
-                className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  period === opt.value
-                    ? "bg-stone-900 text-white"
-                    : "bg-surface-muted text-stone-700 hover:bg-stone-200"
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Single Dropdown for Report Period */}
+            <div className="relative flex items-center">
+              <Calendar
+                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-stone-500"
+                aria-hidden="true"
+              />
+              <select
+                aria-label="Chọn kỳ báo cáo"
+                value={period}
+                onChange={(e) =>
+                  handlePeriodChange(e.target.value as ReportPeriod)
+                }
+                className="min-h-[38px] appearance-none rounded-lg border border-stone-300 bg-surface-card pl-8 pr-8 text-xs font-semibold text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              >
+                {PERIOD_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-stone-500"
+                aria-hidden="true"
+              />
+            </div>
+
+            {/* Checkbox Toggle Button: "Cán bộ" (tick to show staff list) */}
+            {allStaffList.length > 0 ? (
+              <label
+                className={`inline-flex min-h-[38px] cursor-pointer select-none items-center gap-2 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors ${
+                  staffFilterOpen || selectedStaffIds !== null
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-stone-300 bg-surface-card text-stone-800 hover:bg-surface-muted"
                 }`}
               >
-                {opt.label}
-              </button>
-            ))}
-
-            {/* Staff Multi-Select Checkbox Filter */}
-            {allStaffList.length > 0 ? (
-              <div className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setStaffFilterOpen((prev) => !prev)}
-                  aria-expanded={staffFilterOpen}
-                  className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    selectedStaffIds !== null
-                      ? "border-accent bg-accent-soft text-accent"
-                      : "border-stone-300 bg-surface-card text-stone-800 hover:bg-surface-muted"
-                  }`}
-                >
-                  <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    Lọc cán bộ (
-                    {selectedStaffIds === null
-                      ? `Tất cả ${allStaffList.length}`
-                      : `${selectedStaffIds.length}/${allStaffList.length}`}
-                    )
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      staffFilterOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-              </div>
+                <input
+                  type="checkbox"
+                  checked={staffFilterOpen}
+                  onChange={(e) => setStaffFilterOpen(e.target.checked)}
+                  className="h-4 w-4 shrink-0 accent-accent"
+                />
+                <span>
+                  Cán bộ
+                  {selectedStaffIds !== null
+                    ? ` (${selectedStaffIds.length}/${allStaffList.length})`
+                    : ""}
+                </span>
+              </label>
             ) : null}
           </div>
 
@@ -364,7 +405,7 @@ export default function DashboardPage() {
               type="date"
               aria-label="Từ ngày"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => handleFromDateChange(e.target.value)}
               className="min-h-[38px] flex-1 rounded-lg border border-stone-300 bg-surface-card px-2.5 text-xs text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:flex-none"
             />
             <span className="text-xs text-stone-500">đến</span>
@@ -372,7 +413,7 @@ export default function DashboardPage() {
               type="date"
               aria-label="Đến ngày"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={(e) => handleToDateChange(e.target.value)}
               className="min-h-[38px] flex-1 rounded-lg border border-stone-300 bg-surface-card px-2.5 text-xs text-stone-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 sm:flex-none"
             />
           </div>
