@@ -57,6 +57,8 @@ export default function NewTaskPage() {
   const [complexity, setComplexity] = useState<Complexity>("NORMAL");
   const [hourType, setHourType] = useState<HourType>("PRODUCT");
   const [estimatedMinutes, setEstimatedMinutes] = useState<number>(120);
+  const [markAsDone, setMarkAsDone] = useState<boolean>(false);
+  const [resultSummary, setResultSummary] = useState<string>("");
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -161,6 +163,10 @@ export default function NewTaskPage() {
           complexity,
           hourType,
           estimatedMinutes: Number(estimatedMinutes) || 60,
+          markAsDone,
+          ...(markAsDone && resultSummary.trim()
+            ? { resultSummary: resultSummary.trim() }
+            : {}),
         }),
       });
 
@@ -360,14 +366,31 @@ export default function NewTaskPage() {
                 showCatalogPanel ? "lg:col-span-8" : "lg:col-span-12"
               }`}
             >
-              <div className="mb-4 flex items-center gap-2 border-b border-stone-200 pb-3">
-                <BookOpenCheck
-                  className="h-4 w-4 text-accent"
-                  aria-hidden="true"
-                />
-                <h2 className="text-sm font-bold text-stone-900 sm:text-base">
-                  Thông tin nhiệm vụ
-                </h2>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <BookOpenCheck
+                    className="h-4 w-4 text-accent"
+                    aria-hidden="true"
+                  />
+                  <h2 className="text-sm font-bold text-stone-900 sm:text-base">
+                    Thông tin nhiệm vụ
+                  </h2>
+                </div>
+                <label
+                  className={`inline-flex min-h-[36px] cursor-pointer select-none items-center gap-2 rounded-lg border px-3 py-1 text-xs font-bold transition-colors ${
+                    markAsDone
+                      ? "border-blue-600 bg-blue-50 text-blue-700"
+                      : "border-stone-300 bg-surface-warm text-stone-800 hover:bg-surface-muted"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={markAsDone}
+                    onChange={(e) => setMarkAsDone(e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-blue-600"
+                  />
+                  <span>Đã làm</span>
+                </label>
               </div>
 
               {submitError ? (
@@ -651,6 +674,25 @@ export default function NewTaskPage() {
                   </div>
                 </div>
 
+                {markAsDone ? (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+                    <label
+                      htmlFor="task-result-summary"
+                      className="mb-1 block text-xs font-bold text-blue-800"
+                    >
+                      Kết quả đã hoàn thành (tùy chọn — bỏ trống sẽ lấy theo Nội dung)
+                    </label>
+                    <input
+                      id="task-result-summary"
+                      type="text"
+                      value={resultSummary}
+                      onChange={(e) => setResultSummary(e.target.value)}
+                      placeholder="Nhập tóm tắt kết quả công việc đã hoàn thành..."
+                      className="min-h-[38px] w-full rounded-lg border border-blue-200 bg-white px-3 text-xs text-stone-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    />
+                  </div>
+                ) : null}
+
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stone-200 pt-4">
                   <Link href="/tasks">
                     <Button variant="secondary" size="md" disabled={submitting}>
@@ -664,11 +706,7 @@ export default function NewTaskPage() {
                     loading={submitting}
                     icon={<Send className="h-4 w-4" />}
                   >
-                    {canAssignOthers &&
-                    (selectedAssigneeIds.length > 1 ||
-                      selectedAssigneeIds[0] !== me?.id)
-                      ? `Giao nhiệm vụ (${selectedAssigneeIds.length} người)`
-                      : "Đăng ký nhiệm vụ"}
+                    Nhập
                   </Button>
                 </div>
               </form>

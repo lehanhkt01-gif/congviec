@@ -17,6 +17,7 @@ import {
   requireSession,
 } from "@/lib/rbac";
 import {
+  calculateOverdueMinutes,
   computeResultLockAt,
   validateScheduledDate,
   VN_TIMEZONE,
@@ -208,6 +209,29 @@ export async function POST(req: NextRequest) {
         : 120
     );
 
+    const markAsDone = body.markAsDone === true;
+    const actualMinutes =
+      markAsDone && Number.isFinite(Number(body.actualMinutes))
+        ? Math.max(1, Number(body.actualMinutes))
+        : markAsDone
+          ? estimatedMinutes
+          : null;
+    const resultSummary =
+      markAsDone
+        ? typeof body.resultSummary === "string" && body.resultSummary.trim()
+          ? body.resultSummary.trim()
+          : description || title
+        : null;
+    const doneOverdueMinutes = markAsDone
+      ? calculateOverdueMinutes(dueAt, now, 0)
+      : 0;
+    const doneIsOverdue = doneOverdueMinutes > 0;
+    const initialStatus = markAsDone
+      ? doneIsOverdue
+        ? TaskStatus.COMPLETED_OVERDUE
+        : TaskStatus.COMPLETED
+      : TaskStatus.SCHEDULED;
+
     const yearStr = formatInTimeZone(now, VN_TIMEZONE, "yyyy");
     const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
     const timeTail = Date.now().toString().slice(-3);
@@ -236,7 +260,20 @@ export async function POST(req: NextRequest) {
             complexity,
             hourType,
             estimatedMinutes,
-            status: TaskStatus.SCHEDULED,
+            status: initialStatus,
+            ...(markAsDone
+              ? {
+                  submittedAt: now,
+                  completedAt: now,
+                  actualMinutes,
+                  resultSummary,
+                  overdueMinutes: doneOverdueMinutes,
+                  kpiPenaltyPercent: doneIsOverdue ? 25 : 0,
+                  isDefinitionLocked: true,
+                  isResultLocked: true,
+                  reviewNote: "Đã hoàn thành khi nhập nhiệm vụ (Đã làm).",
+                }
+              : {}),
           },
           include: {
             assignee: {
@@ -251,7 +288,7 @@ export async function POST(req: NextRequest) {
         await tx.auditLog.create({
           data: {
             actorId: user.id,
-            action: "CREATE_TASK",
+            action: markAsDone ? "CREATE_COMPLETED_TASK" : "CREATE_TASK",
             entityType: "Task",
             entityId: task.id,
             details: {
@@ -260,6 +297,8 @@ export async function POST(req: NextRequest) {
               scheduledDate: task.scheduledDate.toISOString(),
               dueAt: task.dueAt.toISOString(),
               resultLockAt: task.resultLockAt.toISOString(),
+              markAsDone,
+              status: initialStatus,
             },
           },
         });
