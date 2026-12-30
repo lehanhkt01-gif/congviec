@@ -295,11 +295,11 @@ export function DashboardShell({ children }: DashboardShellProps) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  aria-label="Giao việc mới"
+                  aria-label="Công việc"
                   className="flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl bg-accent px-1 py-1 text-[10px] font-bold text-white shadow-sm transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1"
                 >
                   <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="max-w-full truncate">Giao việc</span>
+                  <span className="max-w-full truncate">Công việc</span>
                 </Link>
               );
             }

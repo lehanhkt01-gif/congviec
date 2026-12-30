@@ -247,7 +247,15 @@ export default function NewTaskPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Mobile Header */}
+      <div className="md:hidden">
+        <h1 className="text-center text-base font-extrabold uppercase tracking-tight text-stone-900">
+          THÊM MỚI CÔNG VIỆC VÀ BÁO CÁO
+        </h1>
+      </div>
+
+      {/* Desktop Header */}
+      <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
         <div className="flex items-center gap-2.5">
           <Link href="/tasks">
             <Button
