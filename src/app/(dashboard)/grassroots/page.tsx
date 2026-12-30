@@ -60,6 +60,68 @@ export default function GrassrootsPage() {
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | GrassrootsReportStatus
   >("ALL");
+  const [prefsHydrated, setPrefsHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedAgencyTab = window.localStorage.getItem("grassroots_agencyTab");
+      if (savedAgencyTab === "tasks" || savedAgencyTab === "accounts") {
+        setAgencyTab(savedAgencyTab);
+      }
+      const savedVillageScope = window.localStorage.getItem(
+        "grassroots_villageScope"
+      );
+      if (savedVillageScope === "village" || savedVillageScope === "org") {
+        setVillageScope(savedVillageScope);
+      }
+      const savedVillageFilter = window.localStorage.getItem(
+        "grassroots_villageFilter"
+      );
+      if (savedVillageFilter) {
+        setVillageFilter(savedVillageFilter);
+      }
+      const savedOrgFilter = window.localStorage.getItem("grassroots_orgFilter");
+      if (savedOrgFilter) {
+        setOrgFilter(savedOrgFilter);
+      }
+      const savedStatusFilter = window.localStorage.getItem(
+        "grassroots_statusFilter"
+      );
+      if (
+        savedStatusFilter === "ALL" ||
+        savedStatusFilter === "SUBMITTED" ||
+        savedStatusFilter === "RECEIVED" ||
+        savedStatusFilter === "APPROVED" ||
+        savedStatusFilter === "NEEDS_INFO"
+      ) {
+        setStatusFilter(savedStatusFilter);
+      }
+    } catch {
+      // Ignore storage access errors
+    } finally {
+      setPrefsHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!prefsHydrated) return;
+    try {
+      window.localStorage.setItem("grassroots_agencyTab", agencyTab);
+      window.localStorage.setItem("grassroots_villageScope", villageScope);
+      window.localStorage.setItem("grassroots_villageFilter", villageFilter);
+      window.localStorage.setItem("grassroots_orgFilter", orgFilter);
+      window.localStorage.setItem("grassroots_statusFilter", statusFilter);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [
+    prefsHydrated,
+    agencyTab,
+    villageScope,
+    villageFilter,
+    orgFilter,
+    statusFilter,
+  ]);
   const [search, setSearch] = useState("");
 
   const [tasks, setTasks] = useState<GrassrootsTaskItem[]>([]);
