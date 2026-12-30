@@ -27,21 +27,6 @@ const PERIODS: { value: ReportPeriod; label: string; desc: string }[] = [
   { value: "month", label: "Báo cáo Tháng", desc: "Tháng dương lịch hiện tại" },
   { value: "year", label: "Báo cáo Năm", desc: "Cả năm công tác hiện tại" },
   {
-    value: "party_15",
-    label: "Kỳ Đảng ủy (15)",
-    desc: "Từ ngày 15 tháng trước đến ngày 15 tháng này",
-  },
-  {
-    value: "mttq_13",
-    label: "Kỳ MTTQ tỉnh (13)",
-    desc: "Từ ngày 13 tháng trước đến ngày 12 tháng này",
-  },
-  {
-    value: "ccb_10",
-    label: "Kỳ Hội CCB (10)",
-    desc: "Chốt số liệu ngày 10 hàng tháng",
-  },
-  {
     value: "custom",
     label: "Khoảng thời gian tùy chọn",
     desc: "Chọn ngày bắt đầu và kết thúc",

@@ -89,8 +89,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
     ? [
         {
           href: "/grassroots",
-          label: "Cổng cơ sở (Thôn/Buôn)",
-          mobileLabel: "Cổng cơ sở",
+          label: "Cổng 20 thôn, Buôn",
+          mobileLabel: "Cổng 20 thôn",
           icon: MapPin,
           visible: true,
           isFloating: false,
@@ -123,8 +123,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
         },
         {
           href: "/grassroots",
-          label: "Cơ sở (20 thôn, buôn)",
-          mobileLabel: "Cơ sở",
+          label: "20 Thôn, Buôn",
+          mobileLabel: "20 Thôn",
           icon: MapPin,
           visible: isCommuneStaff,
           isFloating: false,
