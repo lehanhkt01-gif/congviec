@@ -551,25 +551,8 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* Desktop 2-Column Grid */}
-      <div className="hidden items-start gap-5 md:grid md:grid-cols-1 lg:grid-cols-2">
-        <StaffProgressBlock
-          items={filteredStaffProgress}
-          loading={loading}
-          error={error}
-          onRetry={fetchDashboard}
-          onDrillDown={(staff) => setDrilldownStaff(staff)}
-        />
-        <WorkloadHeatmapBlock
-          items={filteredWorkloadHeatmap}
-          loading={loading}
-          error={error}
-          onRetry={fetchDashboard}
-        />
-      </div>
-
-      {/* Blocks 4 & 5: Hour Breakdown + Overdue Radar */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+      {/* Mobile: Hour Breakdown + Overdue Radar */}
+      <div className="space-y-5 md:hidden">
         <HourBreakdownBlock
           data={data?.hourBreakdown}
           loading={loading}
@@ -582,6 +565,39 @@ export default function DashboardPage() {
           error={error}
           onRetry={fetchDashboard}
         />
+      </div>
+
+      {/* Desktop 2-Column Masonry Stack (eliminates vertical gap under WorkloadHeatmapBlock) */}
+      <div className="hidden items-start gap-5 md:grid md:grid-cols-1 lg:grid-cols-2">
+        <div className="space-y-5">
+          <StaffProgressBlock
+            items={filteredStaffProgress}
+            loading={loading}
+            error={error}
+            onRetry={fetchDashboard}
+            onDrillDown={(staff) => setDrilldownStaff(staff)}
+          />
+          <HourBreakdownBlock
+            data={data?.hourBreakdown}
+            loading={loading}
+            error={error}
+            onRetry={fetchDashboard}
+          />
+        </div>
+        <div className="space-y-5">
+          <WorkloadHeatmapBlock
+            items={filteredWorkloadHeatmap}
+            loading={loading}
+            error={error}
+            onRetry={fetchDashboard}
+          />
+          <OverdueRadarBlock
+            items={data?.overdueRadar}
+            loading={loading}
+            error={error}
+            onRetry={fetchDashboard}
+          />
+        </div>
       </div>
 
       {/* Block 6: Batch Approve (EXECUTIVE/DEPUTY) + Future Tasks */}

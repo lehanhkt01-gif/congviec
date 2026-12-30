@@ -163,13 +163,18 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
             <span className="h-6 w-px shrink-0 bg-stone-300" aria-hidden="true" />
 
-            {/* Wordmark: KPI MẶT TRẬN */}
-            <div className="flex min-w-0 items-baseline gap-1.5">
-              <span className="text-lg font-black tracking-tight text-blue-600 sm:text-xl">
-                KPI
-              </span>
-              <span className="truncate text-lg font-black tracking-tight text-[#0B245B] sm:text-xl">
-                MẶT TRẬN
+            {/* Wordmark: KPI MẶT TRẬN + XÃ EA SÚP */}
+            <div className="flex min-w-0 flex-col leading-none">
+              <div className="flex min-w-0 items-baseline gap-1.5">
+                <span className="text-base font-black tracking-tight text-blue-600 sm:text-xl">
+                  KPI
+                </span>
+                <span className="truncate text-base font-black tracking-tight text-[#0B245B] sm:text-xl">
+                  MẶT TRẬN
+                </span>
+              </div>
+              <span className="mt-0.5 text-[9.5px] font-extrabold uppercase tracking-[0.22em] text-blue-700 sm:text-[10.5px]">
+                XÃ EA SÚP
               </span>
             </div>
 
