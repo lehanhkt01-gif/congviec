@@ -51,6 +51,7 @@ export default function NewTaskPage() {
   const [selectedCatalogId, setSelectedCatalogId] = useState<string>("");
   const [catalogSearch, setCatalogSearch] = useState<string>("");
   const [showCatalogPanel, setShowCatalogPanel] = useState<boolean>(true);
+  const [mobileShowCatalog, setMobileShowCatalog] = useState<boolean>(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<string[]>([]);
@@ -245,6 +246,58 @@ export default function NewTaskPage() {
     );
   });
 
+  const catalogListContent = (
+    <>
+      <input
+        type="search"
+        value={catalogSearch}
+        onChange={(e) => setCatalogSearch(e.target.value)}
+        placeholder="Tìm mã CV-01 hoặc tên việc..."
+        aria-label="Tìm nhanh danh mục VTVL"
+        className="mb-2.5 min-h-[38px] w-full rounded-lg border border-stone-300 bg-surface-warm px-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+      />
+
+      {filteredCatalog.length === 0 ? (
+        <p className="py-6 text-center text-xs text-stone-500">
+          Không tìm thấy đầu việc phù hợp.
+        </p>
+      ) : (
+        <div className="max-h-[480px] space-y-1.5 overflow-y-auto pr-1">
+          {filteredCatalog.map((item) => {
+            const selected = selectedCatalogId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => applyCatalogItem(item)}
+                className={`w-full rounded-lg border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  selected
+                    ? "border-accent bg-accent-soft/50"
+                    : "border-stone-200 bg-surface-warm/70 hover:border-stone-400 hover:bg-surface-muted"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-mono text-[11px] font-bold text-accent">
+                    {item.code}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Badge tone="neutral">
+                      {getHourTypeLabel(item.defaultHourType)}
+                    </Badge>
+                    <Badge tone="neutral">{item.estimatedMinutes}p</Badge>
+                  </div>
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs font-semibold text-stone-900">
+                  {item.title}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-5">
       {/* Mobile Header */}
@@ -318,9 +371,37 @@ export default function NewTaskPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Left: Compact VTVL Catalog (<30s), collapsible */}
+            {/* Mobile: VTVL Catalog hidden by default, shown when checkbox is ticked */}
+            <section className="order-2 rounded-xl border border-stone-200 bg-surface-card p-3.5 lg:hidden">
+              <label className="flex min-h-[44px] cursor-pointer select-none items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Zap className="h-4 w-4 text-accent" aria-hidden="true" />
+                  <span className="text-xs font-bold text-stone-900 sm:text-sm">
+                    Danh mục VTVL ({catalog.length})
+                  </span>
+                  <Badge tone="neutral">Chọn &lt;30s</Badge>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-surface-warm px-2.5 py-1.5 text-xs font-semibold text-stone-800">
+                  <input
+                    type="checkbox"
+                    checked={mobileShowCatalog}
+                    onChange={(e) => setMobileShowCatalog(e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-accent"
+                  />
+                  Hiện
+                </span>
+              </label>
+
+              {mobileShowCatalog ? (
+                <div className="mt-3 border-t border-stone-200 pt-3">
+                  {catalogListContent}
+                </div>
+              ) : null}
+            </section>
+
+            {/* Desktop Left: Compact VTVL Catalog (<30s), collapsible */}
             {showCatalogPanel ? (
-              <section className="order-2 rounded-xl border border-stone-200 bg-surface-card p-3.5 lg:order-1 lg:col-span-4">
+              <section className="hidden rounded-xl border border-stone-200 bg-surface-card p-3.5 lg:order-1 lg:col-span-4 lg:block">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <Zap className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -331,55 +412,7 @@ export default function NewTaskPage() {
                   <Badge tone="neutral">Chọn &lt;30s</Badge>
                 </div>
 
-                <input
-                  type="search"
-                  value={catalogSearch}
-                  onChange={(e) => setCatalogSearch(e.target.value)}
-                  placeholder="Tìm mã CV-01 hoặc tên việc..."
-                  aria-label="Tìm nhanh danh mục VTVL"
-                  className="mb-2.5 min-h-[38px] w-full rounded-lg border border-stone-300 bg-surface-warm px-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-                />
-
-                {filteredCatalog.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-stone-500">
-                    Không tìm thấy đầu việc phù hợp.
-                  </p>
-                ) : (
-                  <div className="max-h-[480px] space-y-1.5 overflow-y-auto pr-1">
-                    {filteredCatalog.map((item) => {
-                      const selected = selectedCatalogId === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => applyCatalogItem(item)}
-                          className={`w-full rounded-lg border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                            selected
-                              ? "border-accent bg-accent-soft/50"
-                              : "border-stone-200 bg-surface-warm/70 hover:border-stone-400 hover:bg-surface-muted"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="font-mono text-[11px] font-bold text-accent">
-                              {item.code}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <Badge tone="neutral">
-                                {getHourTypeLabel(item.defaultHourType)}
-                              </Badge>
-                              <Badge tone="neutral">
-                                {item.estimatedMinutes}p
-                              </Badge>
-                            </div>
-                          </div>
-                          <p className="mt-1 line-clamp-2 text-xs font-semibold text-stone-900">
-                            {item.title}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                {catalogListContent}
               </section>
             ) : null}
 
