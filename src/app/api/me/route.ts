@@ -13,6 +13,12 @@ export async function GET() {
         role: user.role,
         position: user.position,
         ...(user.orgCode !== undefined ? { orgCode: user.orgCode } : {}),
+        ...(user.villageCode !== undefined
+          ? { villageCode: user.villageCode }
+          : {}),
+        ...(user.villageName !== undefined
+          ? { villageName: user.villageName }
+          : {}),
         ...(user.vtvlCode !== undefined ? { vtvlCode: user.vtvlCode } : {}),
         ...(user.weeklyHoursQuota !== undefined
           ? { weeklyHoursQuota: user.weeklyHoursQuota }

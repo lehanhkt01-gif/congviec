@@ -49,6 +49,8 @@ export interface UserProfile {
   role: Role;
   vtvlCode?: string | null;
   orgCode?: string;
+  villageCode?: string | null;
+  villageName?: string | null;
   weeklyHoursQuota?: number;
   sortOrder?: number;
   isActive?: boolean;

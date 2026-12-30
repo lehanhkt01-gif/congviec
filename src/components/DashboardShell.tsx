@@ -274,6 +274,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                   </p>
                   <p className="text-[11px] leading-tight text-stone-600">
                     {user.position}
+                    {user.villageName ? ` · ${user.villageName}` : ""}
                   </p>
                 </div>
                 <button
