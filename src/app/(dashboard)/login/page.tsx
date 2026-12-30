@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
@@ -168,16 +169,18 @@ export default function LoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-surface-card p-6 shadow-sm sm:p-8">
         {/* Agency Header */}
         <div className="mb-5 border-b border-stone-200 pb-4 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-white">
-            ES
-          </div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-            Mã cơ quan: A15.131.04
-          </p>
-          <h1 className="mt-1 text-lg font-extrabold tracking-tight text-stone-900">
-            ỦY BAN MTTQ VIỆT NAM
+          <Image
+            src="/mttq-logo.png"
+            alt="Logo Mặt trận Tổ quốc Việt Nam"
+            width={68}
+            height={68}
+            unoptimized
+            className="mx-auto mb-3 h-[68px] w-[68px] object-contain"
+          />
+          <h1 className="text-base font-extrabold tracking-tight text-stone-900 sm:text-lg">
+            UỶ BAN MTTQ VÀ CÁC ĐOÀN THỂ
           </h1>
-          <p className="text-sm font-bold text-accent">XÃ EA SÚP</p>
+          <p className="mt-0.5 text-sm font-bold text-accent">XÃ EA SÚP</p>
           <p className="mt-2 text-xs leading-relaxed text-stone-600">
             <span className="block">
               Hệ thống Quản lý Công việc &amp; Đánh giá KPI
