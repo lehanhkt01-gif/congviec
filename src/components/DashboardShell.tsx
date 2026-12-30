@@ -163,39 +163,15 @@ export function DashboardShell({ children }: DashboardShellProps) {
             href={isVillageRep ? "/grassroots" : "/dashboard"}
             className="group flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
-            {/* Blue Rounded Square Emblem (MTTQ Lotus + Star) */}
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 shadow-sm">
-              <svg
-                viewBox="0 0 36 36"
-                className="h-7 w-7 text-white"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="18"
-                  cy="18"
-                  r="13"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                />
-                <polygon
-                  points="18,8.5 19.3,12.2 23.2,12.2 20,14.5 21.2,18.2 18,16 14.8,18.2 16,14.5 12.8,12.2 16.7,12.2"
-                  fill="currentColor"
-                />
-                <path
-                  d="M18 19.5C16.2 21.5 15.5 24 18 27.5C20.5 24 19.8 21.5 18 19.5Z"
-                  fill="currentColor"
-                />
-                <path
-                  d="M15.8 26.8C12.2 25.2 10.5 22.5 11.2 19.2C13.6 20.4 15.4 22.8 16.2 26.4Z"
-                  fill="currentColor"
-                />
-                <path
-                  d="M20.2 26.8C23.8 25.2 25.5 22.5 24.8 19.2C22.4 20.4 20.6 22.8 19.8 26.4Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </div>
+            {/* MTTQ Emblem */}
+            <Image
+              src="/mttq-logo.png"
+              alt="Logo Mặt trận Tổ quốc Việt Nam"
+              width={38}
+              height={38}
+              unoptimized
+              className="h-9 w-9 shrink-0 object-contain"
+            />
 
             <span className="h-6 w-px shrink-0 bg-stone-300" aria-hidden="true" />
 
