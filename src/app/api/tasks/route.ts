@@ -236,6 +236,13 @@ export async function POST(req: NextRequest) {
         : null;
     const initialStatus = markAsDone ? TaskStatus.COMPLETED : TaskStatus.SCHEDULED;
 
+    const evidencesInput = Array.isArray(body.evidences)
+      ? body.evidences.filter(
+          (ev: { fileName?: unknown; fileUrl?: unknown }) =>
+            typeof ev?.fileName === "string" && typeof ev?.fileUrl === "string"
+        )
+      : [];
+
     const yearStr = formatInTimeZone(now, VN_TIMEZONE, "yyyy");
     const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
     const timeTail = Date.now().toString().slice(-3);
@@ -288,6 +295,20 @@ export async function POST(req: NextRequest) {
             },
           },
         });
+
+        if (markAsDone && evidencesInput.length > 0) {
+          await tx.taskEvidence.createMany({
+            data: evidencesInput.map(
+              (ev: { fileName: string; fileUrl: string; note?: string }) => ({
+                taskId: task.id,
+                uploaderId: user.id,
+                fileName: ev.fileName,
+                fileUrl: ev.fileUrl,
+                note: typeof ev.note === "string" ? ev.note : null,
+              })
+            ),
+          });
+        }
 
         await tx.auditLog.create({
           data: {

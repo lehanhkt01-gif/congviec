@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Edit3,
   Lock,
+  Paperclip,
   PlusCircle,
   Search,
   Send,
@@ -391,6 +392,15 @@ export default function TasksPage() {
                       {task.assignee?.name ?? "—"}
                     </strong>
                   </span>
+                  {task.creatorId !== task.assigneeId && task.creator ? (
+                    <span>
+                      Người tạo/giao:{" "}
+                      <strong className="text-stone-900">
+                        {task.creator.name}
+                      </strong>{" "}
+                      ({formatVietnamDateTime(task.createdAt)})
+                    </span>
+                  ) : null}
                   <span>Bắt đầu: {formatVietnamDateTime(task.startAt)}</span>
                   <span>Hạn gốc: {formatVietnamDateTime(task.dueAt)}</span>
                   <span>
@@ -402,6 +412,25 @@ export default function TasksPage() {
                   <div className="mt-2.5 rounded-lg bg-surface-warm p-2.5 text-xs text-stone-700">
                     <span className="font-bold text-stone-900">Kết quả: </span>
                     {task.resultSummary}
+                  </div>
+                ) : null}
+
+                {task.evidences && task.evidences.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {task.evidences.map((ev) => (
+                      <a
+                        key={ev.id}
+                        href={ev.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-surface-warm px-2 py-1 text-[11px] font-medium text-blue-700 hover:border-blue-300 hover:bg-blue-50"
+                      >
+                        <Paperclip className="h-3 w-3 shrink-0" />
+                        <span className="max-w-[200px] truncate">
+                          {ev.fileName}
+                        </span>
+                      </a>
+                    ))}
                   </div>
                 ) : null}
 

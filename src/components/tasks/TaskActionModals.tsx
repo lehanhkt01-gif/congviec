@@ -9,6 +9,10 @@ import {
 } from "@/components/utils/time";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import {
+  EvidenceUploader,
+  type UploadedEvidence,
+} from "@/components/tasks/EvidenceUploader";
 
 /* ==================== EDIT TASK MODAL ==================== */
 export function EditTaskModal({
@@ -187,6 +191,9 @@ export function SubmitResultModal({
   const [actualMinutes, setActualMinutes] = useState<number>(60);
   const [evidenceName, setEvidenceName] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
+  const [uploadedEvidences, setUploadedEvidences] = useState<
+    UploadedEvidence[]
+  >([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -196,6 +203,7 @@ export function SubmitResultModal({
       setActualMinutes(task.actualMinutes ?? task.estimatedMinutes ?? 60);
       setEvidenceName("");
       setEvidenceUrl("");
+      setUploadedEvidences([]);
       setError(null);
     }
   }, [task]);
@@ -211,10 +219,17 @@ export function SubmitResultModal({
     setLoading(true);
     setError(null);
     try {
-      const evidences =
+      const manualEvidence =
         evidenceName.trim() && evidenceUrl.trim()
           ? [{ fileName: evidenceName.trim(), fileUrl: evidenceUrl.trim() }]
           : [];
+      const evidences = [
+        ...uploadedEvidences.map((ev) => ({
+          fileName: ev.fileName,
+          fileUrl: ev.fileUrl,
+        })),
+        ...manualEvidence,
+      ];
 
       const res = await fetch(`/api/tasks/${task.id}/result`, {
         method: "POST",
@@ -294,6 +309,11 @@ export function SubmitResultModal({
           <p className="text-xs font-bold text-stone-800">
             Minh chứng đính kèm (tùy chọn)
           </p>
+          <EvidenceUploader
+            items={uploadedEvidences}
+            onChange={setUploadedEvidences}
+            disabled={loading}
+          />
           <input
             type="text"
             value={evidenceName}

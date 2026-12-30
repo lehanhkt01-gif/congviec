@@ -32,6 +32,10 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { StateContainer } from "@/components/ui/StateContainer";
+import {
+  EvidenceUploader,
+  type UploadedEvidence,
+} from "@/components/tasks/EvidenceUploader";
 
 export default function NewTaskPage() {
   const router = useRouter();
@@ -59,6 +63,9 @@ export default function NewTaskPage() {
   const [estimatedMinutes, setEstimatedMinutes] = useState<number>(120);
   const [markAsDone, setMarkAsDone] = useState<boolean>(false);
   const [resultSummary, setResultSummary] = useState<string>("");
+  const [uploadedEvidences, setUploadedEvidences] = useState<
+    UploadedEvidence[]
+  >([]);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -166,6 +173,14 @@ export default function NewTaskPage() {
           markAsDone,
           ...(markAsDone && resultSummary.trim()
             ? { resultSummary: resultSummary.trim() }
+            : {}),
+          ...(markAsDone && uploadedEvidences.length > 0
+            ? {
+                evidences: uploadedEvidences.map((ev) => ({
+                  fileName: ev.fileName,
+                  fileUrl: ev.fileUrl,
+                })),
+              }
             : {}),
         }),
       });
@@ -686,20 +701,27 @@ export default function NewTaskPage() {
                 </div>
 
                 {markAsDone ? (
-                  <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3">
-                    <label
-                      htmlFor="task-result-summary"
-                      className="mb-1 block text-xs font-bold text-blue-800"
-                    >
-                      Kết quả đã hoàn thành (tùy chọn — bỏ trống sẽ lấy theo Nội dung)
-                    </label>
-                    <input
-                      id="task-result-summary"
-                      type="text"
-                      value={resultSummary}
-                      onChange={(e) => setResultSummary(e.target.value)}
-                      placeholder="Nhập tóm tắt kết quả công việc đã hoàn thành..."
-                      className="min-h-[38px] w-full rounded-lg border border-blue-200 bg-white px-3 text-xs text-stone-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+                    <div>
+                      <label
+                        htmlFor="task-result-summary"
+                        className="mb-1 block text-xs font-bold text-blue-800"
+                      >
+                        Kết quả đã hoàn thành (tùy chọn — bỏ trống sẽ lấy theo Nội dung)
+                      </label>
+                      <input
+                        id="task-result-summary"
+                        type="text"
+                        value={resultSummary}
+                        onChange={(e) => setResultSummary(e.target.value)}
+                        placeholder="Nhập tóm tắt kết quả công việc đã hoàn thành..."
+                        className="min-h-[38px] w-full rounded-lg border border-blue-200 bg-white px-3 text-xs text-stone-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                      />
+                    </div>
+                    <EvidenceUploader
+                      items={uploadedEvidences}
+                      onChange={setUploadedEvidences}
+                      disabled={submitting}
                     />
                   </div>
                 ) : null}
