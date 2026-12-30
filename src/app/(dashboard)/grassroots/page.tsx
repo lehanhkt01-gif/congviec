@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  FileDown,
   Inbox,
   MapPin,
   Paperclip,
@@ -73,6 +74,16 @@ export default function GrassrootsPage() {
     useState<GrassrootsTaskItem | null>(null);
   const [needsInfoNote, setNeedsInfoNote] = useState("");
   const [reviewError, setReviewError] = useState<string | null>(null);
+
+  // Export .docx modal state
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportMode, setExportMode] = useState<"village" | "org">("village");
+  const [exportVillageCode, setExportVillageCode] = useState<string>(
+    EA_SUP_VILLAGES[0]?.code ?? "THON_1"
+  );
+  const [exportOrgCode, setExportOrgCode] = useState<string>("BAN_CTMT");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -227,15 +238,51 @@ export default function GrassrootsPage() {
         </div>
 
         {!isGuest && (isVillageRep || agencyTab === "tasks") ? (
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => setCreateOpen(true)}
-            icon={<Plus className="h-4 w-4" />}
-            className="min-h-[44px] w-full shrink-0 sm:w-auto"
-          >
-            Đăng ký việc / Gửi báo cáo
-          </Button>
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => {
+                setExportError(null);
+                if (isVillageRep) {
+                  setExportMode(villageScope);
+                  setExportVillageCode(
+                    me?.villageCode ?? EA_SUP_VILLAGES[0]?.code ?? "THON_1"
+                  );
+                  setExportOrgCode(me?.orgCode ?? "BAN_CTMT");
+                } else {
+                  if (orgFilter !== "ALL" && villageFilter === "ALL") {
+                    setExportMode("org");
+                    setExportOrgCode(orgFilter);
+                  } else {
+                    setExportMode("village");
+                    setExportVillageCode(
+                      villageFilter !== "ALL"
+                        ? villageFilter
+                        : EA_SUP_VILLAGES[0]?.code ?? "THON_1"
+                    );
+                    setExportOrgCode(
+                      orgFilter !== "ALL" ? orgFilter : "BAN_CTMT"
+                    );
+                  }
+                }
+                setExportOpen(true);
+              }}
+              icon={<FileDown className="h-4 w-4" />}
+              className="min-h-[44px] w-full sm:w-auto"
+            >
+              Xuất báo cáo .docx
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setCreateOpen(true)}
+              icon={<Plus className="h-4 w-4" />}
+              className="min-h-[44px] w-full sm:w-auto"
+            >
+              Đăng ký việc / Gửi báo cáo
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -663,6 +710,183 @@ export default function GrassrootsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Export Grassroots .docx Report Modal */}
+      <Modal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Xuất báo cáo cơ sở (.docx)"
+        subtitle="Chuẩn Nghị định 30/2020/NĐ-CP (Times New Roman 13pt, đen trắng)"
+      >
+        <div className="space-y-4">
+          {exportError ? (
+            <div className="rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-xs text-accent">
+              {exportError}
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setExportMode("village")}
+              className={`flex min-h-[44px] flex-col items-start rounded-xl border p-3 text-left transition-colors ${
+                exportMode === "village"
+                  ? "border-accent bg-accent-soft/60 text-stone-900"
+                  : "border-stone-200 bg-surface-warm text-stone-700 hover:bg-surface-muted"
+              }`}
+            >
+              <span className="text-xs font-bold">
+                Theo Thôn / Buôn (đủ 05 khối)
+              </span>
+              <span className="mt-0.5 text-[11px] text-stone-600">
+                Trưởng Ban CTMT thôn/buôn ký
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setExportMode("org")}
+              className={`flex min-h-[44px] flex-col items-start rounded-xl border p-3 text-left transition-colors ${
+                exportMode === "org"
+                  ? "border-accent bg-accent-soft/60 text-stone-900"
+                  : "border-stone-200 bg-surface-warm text-stone-700 hover:bg-surface-muted"
+              }`}
+            >
+              <span className="text-xs font-bold">
+                Theo Tổ chức (toàn xã)
+              </span>
+              <span className="mt-0.5 text-[11px] text-stone-600">
+                Chủ tịch / Bí thư đoàn thể xã ký
+              </span>
+            </button>
+          </div>
+
+          {exportMode === "village" ? (
+            <div>
+              <label
+                htmlFor="export-village"
+                className="mb-1 block text-xs font-bold text-stone-800"
+              >
+                Chọn Thôn / Buôn (xuất đủ 5 tổ chức tại thôn)
+              </label>
+              <select
+                id="export-village"
+                value={exportVillageCode}
+                disabled={isVillageRep}
+                onChange={(e) => setExportVillageCode(e.target.value)}
+                className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-sm text-stone-900 focus:border-accent focus:outline-none disabled:bg-surface-muted"
+              >
+                {EA_SUP_VILLAGES.map((v) => (
+                  <option key={v.code} value={v.code}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-[11px] text-stone-600">
+                Người ký: <strong>Trưởng Ban Công tác Mặt trận</strong> (
+                {getVillageName(exportVillageCode) ?? exportVillageCode}).
+              </p>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="export-org"
+                className="mb-1 block text-xs font-bold text-stone-800"
+              >
+                Chọn Tổ chức / Đoàn thể (xuất đủ 20 thôn, buôn)
+              </label>
+              <select
+                id="export-org"
+                value={exportOrgCode}
+                disabled={isVillageRep}
+                onChange={(e) => setExportOrgCode(e.target.value)}
+                className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-sm text-stone-900 focus:border-accent focus:outline-none disabled:bg-surface-muted"
+              >
+                {GRASSROOTS_ORGS.map((org) => (
+                  <option key={org.code} value={org.code}>
+                    {org.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-[11px] text-stone-600">
+                Người ký:{" "}
+                <strong>
+                  {exportOrgCode === "BAN_CTMT"
+                    ? "Chủ tịch Ủy ban MTTQ Việt Nam xã"
+                    : exportOrgCode === "DOAN_THANH_NIEN"
+                    ? "Bí thư Đoàn TNCS Hồ Chí Minh xã"
+                    : `Chủ tịch ${getGrassrootsOrgLabel(exportOrgCode)} xã`}
+                </strong>
+                .
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-col-reverse gap-2 border-t border-stone-200 pt-3 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setExportOpen(false)}
+              className="min-h-[44px] w-full sm:w-auto"
+            >
+              Đóng
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              loading={exporting}
+              icon={<FileDown className="h-4 w-4" />}
+              onClick={async () => {
+                setExportError(null);
+                setExporting(true);
+                try {
+                  const params = new URLSearchParams({
+                    mode: exportMode,
+                    status: statusFilter,
+                  });
+                  if (exportMode === "village") {
+                    params.set("villageCode", exportVillageCode);
+                  } else {
+                    params.set("orgCode", exportOrgCode);
+                  }
+                  const res = await fetch(
+                    `/api/grassroots/reports/docx?${params.toString()}`
+                  );
+                  if (!res.ok) {
+                    const data = await res.json().catch(() => ({}));
+                    throw new Error(
+                      data?.error ?? "Không thể xuất báo cáo .docx."
+                    );
+                  }
+                  const blob = await res.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `Bao_cao_Co_so_${
+                    exportMode === "village" ? exportVillageCode : exportOrgCode
+                  }.docx`;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                  setExportOpen(false);
+                } catch (err) {
+                  setExportError(
+                    err instanceof Error
+                      ? err.message
+                      : "Lỗi kết nối khi xuất báo cáo."
+                  );
+                } finally {
+                  setExporting(false);
+                }
+              }}
+              className="min-h-[44px] w-full sm:w-auto"
+            >
+              Tải file .docx
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
