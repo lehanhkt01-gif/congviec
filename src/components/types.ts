@@ -131,6 +131,13 @@ export interface TaskItem {
     title: string;
   } | null;
   evidences?: TaskEvidenceItem[];
+  groupKey?: string;
+  coAssignees?: Array<{
+    taskId: string;
+    userId: string;
+    name: string;
+    status: TaskStatus;
+  }>;
 }
 
 export interface KpiSummaryData {

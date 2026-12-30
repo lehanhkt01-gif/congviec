@@ -147,17 +147,37 @@ export default function TasksPage() {
   const isLeader = me?.role === "EXECUTIVE" || me?.role === "DEPUTY";
 
   const filteredTasks = tasks.filter((t) => {
-    if (assigneeFilter !== "ALL" && t.assigneeId !== assigneeFilter) {
-      return false;
+    if (assigneeFilter !== "ALL") {
+      const matchesAssignee =
+        t.assigneeId === assigneeFilter ||
+        Boolean(t.coAssignees?.some((c) => c.userId === assigneeFilter));
+      if (!matchesAssignee) return false;
     }
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
       t.code.toLowerCase().includes(q) ||
       t.title.toLowerCase().includes(q) ||
-      (t.assignee?.name ?? "").toLowerCase().includes(q)
+      (t.assignee?.name ?? "").toLowerCase().includes(q) ||
+      Boolean(
+        t.coAssignees?.some((c) => c.name.toLowerCase().includes(q))
+      )
     );
   });
+
+  // In "Toàn cơ quan" mode, group multi-assignee tasks from the same batch into 1 card
+  const displayTasks = (() => {
+    if (mode !== "agency") return filteredTasks;
+    const seen = new Set<string>();
+    const grouped: TaskItem[] = [];
+    for (const t of filteredTasks) {
+      const key = t.groupKey ?? t.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      grouped.push(t);
+    }
+    return grouped;
+  })();
 
   return (
     <div className="space-y-4 overflow-x-hidden">
@@ -281,7 +301,7 @@ export default function TasksPage() {
       <StateContainer
         loading={loading}
         error={error}
-        empty={!loading && !error && filteredTasks.length === 0}
+        empty={!loading && !error && displayTasks.length === 0}
         emptyTitle="Không có nhiệm vụ nào"
         emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc kỳ báo cáo để xem các nhiệm vụ khác."
         emptyAction={
@@ -296,15 +316,24 @@ export default function TasksPage() {
         onRetry={fetchTasks}
       >
         <div className="space-y-3">
-          {filteredTasks.map((task) => {
+          {displayTasks.map((task) => {
+            const coAssignees = task.coAssignees ?? [];
+            const isGroupedMulti = coAssignees.length > 1;
+            const myEntryInGroup = isGroupedMulti
+              ? coAssignees.find((c) => c.userId === me?.id)
+              : undefined;
+            const myTaskForSubmit = myEntryInGroup
+              ? tasks.find((x) => x.id === myEntryInGroup.taskId) ?? task
+              : task;
+
             const defLocked = isDefinitionLockedClient(
               task.dueAt,
               task.isDefinitionLocked
             );
             const resLocked = isResultLockedClient(
-              task.resultLockAt,
-              task.isResultLocked,
-              task.status
+              myTaskForSubmit.resultLockAt,
+              myTaskForSubmit.isResultLocked,
+              myTaskForSubmit.status
             );
 
             const within24h =
@@ -330,9 +359,9 @@ export default function TasksPage() {
             const canSubmit =
               !isGuest &&
               !resLocked &&
-              me?.id === task.assigneeId &&
-              task.status !== "COMPLETED" &&
-              task.status !== "COMPLETED_OVERDUE";
+              me?.id === myTaskForSubmit.assigneeId &&
+              myTaskForSubmit.status !== "COMPLETED" &&
+              myTaskForSubmit.status !== "COMPLETED_OVERDUE";
 
             const canReview =
               !isGuest &&
@@ -386,13 +415,35 @@ export default function TasksPage() {
 
                 {/* Metadata row */}
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2.5 text-[11px] text-stone-600">
-                  <span>
-                    Thực hiện:{" "}
-                    <strong className="text-stone-900">
-                      {task.assignee?.name ?? "—"}
-                    </strong>
-                  </span>
-                  {task.creatorId !== task.assigneeId && task.creator ? (
+                  {isGroupedMulti ? (
+                    <span>
+                      Cùng thực hiện ({coAssignees.length}):{" "}
+                      <strong className="text-stone-900">
+                        {coAssignees
+                          .map(
+                            (c) =>
+                              `${c.name}${
+                                c.status === "COMPLETED" ||
+                                c.status === "COMPLETED_OVERDUE"
+                                  ? " (Đã xong)"
+                                  : c.status === "PENDING_REVIEW"
+                                    ? " (Chờ duyệt)"
+                                    : ""
+                              }`
+                          )
+                          .join(", ")}
+                      </strong>
+                    </span>
+                  ) : (
+                    <span>
+                      Thực hiện:{" "}
+                      <strong className="text-stone-900">
+                        {task.assignee?.name ?? "—"}
+                      </strong>
+                    </span>
+                  )}
+                  {(task.creatorId !== task.assigneeId || isGroupedMulti) &&
+                  task.creator ? (
                     <span>
                       Người tạo/giao:{" "}
                       <strong className="text-stone-900">
@@ -483,7 +534,7 @@ export default function TasksPage() {
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={() => setSubmittingTask(task)}
+                          onClick={() => setSubmittingTask(myTaskForSubmit)}
                           icon={<Send className="h-3.5 w-3.5" />}
                         >
                           Nộp kết quả

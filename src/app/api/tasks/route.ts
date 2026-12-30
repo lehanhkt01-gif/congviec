@@ -97,7 +97,67 @@ export async function GET(req: NextRequest) {
       orderBy: [{ scheduledDate: "desc" }, { createdAt: "desc" }],
     });
 
-    return NextResponse.json({ tasks });
+    const GROUP_CODE_RE = /^(CV-\d{4}-\d{4}-\d+)-\d+$/;
+    const basePrefixes = Array.from(
+      new Set(
+        tasks
+          .map((t) => GROUP_CODE_RE.exec(t.code)?.[1])
+          .filter((p): p is string => Boolean(p))
+      )
+    );
+
+    const groupMap = new Map<
+      string,
+      Array<{
+        taskId: string;
+        userId: string;
+        name: string;
+        status: TaskStatus;
+      }>
+    >();
+
+    if (basePrefixes.length > 0) {
+      const siblings = await prisma.task.findMany({
+        where: {
+          OR: basePrefixes.map((prefix) => ({
+            code: { startsWith: `${prefix}-` },
+          })),
+        },
+        select: {
+          id: true,
+          code: true,
+          assigneeId: true,
+          status: true,
+          assignee: { select: { id: true, name: true } },
+        },
+        orderBy: { code: "asc" },
+      });
+
+      for (const s of siblings) {
+        const prefix = GROUP_CODE_RE.exec(s.code)?.[1];
+        if (!prefix) continue;
+        const list = groupMap.get(prefix) ?? [];
+        list.push({
+          taskId: s.id,
+          userId: s.assigneeId,
+          name: s.assignee?.name ?? "Cán bộ",
+          status: s.status,
+        });
+        groupMap.set(prefix, list);
+      }
+    }
+
+    const enrichedTasks = tasks.map((t) => {
+      const prefix = GROUP_CODE_RE.exec(t.code)?.[1];
+      const coAssignees = prefix ? groupMap.get(prefix) ?? [] : [];
+      return {
+        ...t,
+        groupKey: prefix && coAssignees.length > 1 ? prefix : t.id,
+        coAssignees: coAssignees.length > 1 ? coAssignees : [],
+      };
+    });
+
+    return NextResponse.json({ tasks: enrichedTasks });
   } catch (error) {
     return handleApiError(error);
   }
