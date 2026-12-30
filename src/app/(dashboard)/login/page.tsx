@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { AlertCircle, KeyRound, Lock, Mail, ShieldCheck } from "lucide-react";
+import { AlertCircle, KeyRound, Lock, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 export default function LoginPage() {
@@ -11,19 +11,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loadingCreds, setLoadingCreds] = useState(false);
-  const [loadingOidc, setLoadingOidc] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  async function handleKeycloakLogin() {
-    setError(null);
-    setLoadingOidc(true);
-    try {
-      await signIn("keycloak", { callbackUrl: "/dashboard" });
-    } catch {
-      setError("Không thể kết nối máy chủ đăng nhập SSO Keycloak.");
-      setLoadingOidc(false);
-    }
-  }
 
   async function handleCredentialsSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,9 +59,13 @@ export default function LoginPage() {
             ỦY BAN MTTQ VIỆT NAM
           </h1>
           <p className="text-sm font-bold text-accent">XÃ EA SÚP</p>
-          <p className="mt-2 text-xs text-stone-600">
-            Hệ thống Quản lý Công việc &amp; Đánh giá KPI (NĐ 335/2025 &amp;
-            05-HD/TU)
+          <p className="mt-2 text-xs leading-relaxed text-stone-600">
+            <span className="block">
+              Hệ thống Quản lý Công việc &amp; Đánh giá KPI
+            </span>
+            <span className="block font-medium text-stone-500">
+              (NĐ 335/2025 &amp; 05-HD/TU)
+            </span>
           </p>
         </div>
 
@@ -91,36 +83,7 @@ export default function LoginPage() {
           </div>
         ) : null}
 
-        {/* Keycloak 26 OIDC Primary SSO */}
-        <div className="space-y-2">
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            loading={loadingOidc}
-            disabled={loadingCreds}
-            onClick={handleKeycloakLogin}
-            icon={<ShieldCheck className="h-4 w-4" />}
-            className="w-full"
-          >
-            Đăng nhập qua SSO Ea Súp (Keycloak 26)
-          </Button>
-          <p className="text-center text-[11px] text-stone-500">
-            Xác thực tập trung tại{" "}
-            <span className="font-medium text-stone-700">sso.easupso.com</span>
-          </p>
-        </div>
-
-        {/* Divider */}
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-stone-200" />
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-            Hoặc tài khoản nội bộ
-          </span>
-          <div className="h-px flex-1 bg-stone-200" />
-        </div>
-
-        {/* Local Credentials Fallback */}
+        {/* Local Credentials Form */}
         <form onSubmit={handleCredentialsSubmit} className="space-y-4">
           <div>
             <label
@@ -139,7 +102,7 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 required
-                disabled={loadingCreds || loadingOidc}
+                disabled={loadingCreds}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="canbo@easupso.com"
@@ -165,7 +128,7 @@ export default function LoginPage() {
                 type="password"
                 autoComplete="current-password"
                 required
-                disabled={loadingCreds || loadingOidc}
+                disabled={loadingCreds}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -176,10 +139,9 @@ export default function LoginPage() {
 
           <Button
             type="submit"
-            variant="secondary"
+            variant="primary"
             size="lg"
             loading={loadingCreds}
-            disabled={loadingOidc}
             icon={<KeyRound className="h-4 w-4" />}
             className="w-full"
           >
