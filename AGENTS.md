@@ -32,6 +32,7 @@
    - Không mở cổng `5432` ra ngoài.
    - Nginx tuyệt đối không dùng `default_server`.
    - Không commit `.env`.
+   - **Cấu hình Trợ lý AI công vụ (Server-side only):** Sử dụng `AI_PROVIDER`, `AI_MODEL`, `AI_CHAT_ENABLED` (cùng `AI_API_KEY`, `AI_BASE_URL`, `AI_RATE_LIMIT_PER_MIN`); tuyệt đối không dùng tiền tố `NEXT_PUBLIC_` cho cấu hình/khóa AI và không commit `AI_API_KEY` lên Git.
 
 ---
 

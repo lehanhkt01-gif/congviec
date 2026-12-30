@@ -597,6 +597,18 @@ const demoAuditLogs: Array<{
   createdAt: Date;
 }> = [];
 
+type DemoAiChatLog = {
+  id: string;
+  userId: string;
+  role: string;
+  content: string;
+  toolCalls: unknown | null;
+  status: string;
+  createdAt: Date;
+};
+
+const demoAiChatLogs: DemoAiChatLog[] = [];
+
 const demoSettings = [
   {
     key: "LOCK_WINDOW_MODE",
@@ -917,6 +929,55 @@ export function createDemoPrismaClient() {
       },
       count: async ({ where }: { where?: Record<string, unknown> } = {}) => {
         return demoAuditLogs.filter((a) => matchWhere(a as unknown as Record<string, unknown>, where)).length;
+      },
+    },
+    aiChatLog: {
+      create: async ({
+        data,
+      }: {
+        data: {
+          userId: string;
+          role: string;
+          content: string;
+          toolCalls?: unknown;
+          status?: string;
+        };
+      }) => {
+        const item: DemoAiChatLog = {
+          id: `aichat-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          userId: data.userId,
+          role: data.role,
+          content: data.content,
+          toolCalls: data.toolCalls ?? null,
+          status: data.status ?? "OK",
+          createdAt: new Date(),
+        };
+        demoAiChatLogs.push(item);
+        return item;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+        take,
+      }: {
+        where?: Record<string, unknown>;
+        orderBy?: { createdAt?: "asc" | "desc" };
+        take?: number;
+      } = {}) => {
+        let rows = demoAiChatLogs.filter((row) =>
+          matchWhere(row as unknown as Record<string, unknown>, where)
+        );
+        if (orderBy?.createdAt) {
+          rows = [...rows].sort((a, b) =>
+            orderBy.createdAt === "desc"
+              ? b.createdAt.getTime() - a.createdAt.getTime()
+              : a.createdAt.getTime() - b.createdAt.getTime()
+          );
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows;
       },
     },
   };

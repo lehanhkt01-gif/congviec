@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import type { UserProfile } from "@/components/types";
+import { QuickAiChatbot } from "@/components/ai/QuickAiChatbot";
 
 export interface DashboardShellProps {
   children: React.ReactNode;
@@ -315,6 +316,9 @@ export function DashboardShell({ children }: DashboardShellProps) {
           })}
         </div>
       </nav>
+
+      {/* Quick AI Chatbot (only when authenticated) */}
+      {user ? <QuickAiChatbot user={user} /> : null}
     </div>
   );
 }

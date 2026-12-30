@@ -64,6 +64,7 @@ model User {
   approvedTasks     Task[]         @relation("TaskApprover")
   uploadedEvidences TaskEvidence[]
   auditLogs         AuditLog[]
+  aiChatLogs        AiChatLog[]
 
   @@index([role, isActive])
   @@index([orgCode, deletedAt])
@@ -170,4 +171,18 @@ model AuditLog {
   @@index([actorId])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+model AiChatLog {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String
+  content   String   @db.Text
+  toolCalls Json?
+  status    String   @default("OK")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
