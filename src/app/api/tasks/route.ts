@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  AccountLayer,
   Complexity,
   HourType,
   LockWindowMode,
+  NotificationType,
   Prisma,
   Role,
   TaskStatus,
 } from "@prisma/client";
 import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/auth";
+import { assertCommuneAgencyAccess } from "@/lib/auth/grassroots-guard";
 import {
   buildTaskWhereScope,
   canAssignTaskToUser,
@@ -27,6 +30,7 @@ import { handleApiError } from "@/app/api/_lib/response";
 export async function GET(req: NextRequest) {
   try {
     const user = await requireSession();
+    assertCommuneAgencyAccess(user);
     const { searchParams } = new URL(req.url);
 
     const mode = searchParams.get("mode");
@@ -38,7 +42,10 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search")?.trim();
 
     const scopeWhere = buildTaskWhereScope(user);
-    const filters: Prisma.TaskWhereInput[] = [scopeWhere];
+    const filters: Prisma.TaskWhereInput[] = [
+      scopeWhere,
+      { taskLayer: AccountLayer.COMMUNE_AGENCY },
+    ];
 
     if (mode === "personal") {
       filters.push({ assigneeId: user.id });
@@ -170,6 +177,7 @@ export async function POST(req: NextRequest) {
       Role.DEPUTY,
       Role.STAFF,
     ]);
+    assertCommuneAgencyAccess(user);
     const body = await req.json();
 
     const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -387,6 +395,20 @@ export async function POST(req: NextRequest) {
             },
           },
         });
+
+        if (task.assigneeId !== user.id) {
+          await tx.notification.create({
+            data: {
+              recipientId: task.assigneeId,
+              actorId: user.id,
+              type: NotificationType.NEW_TASK,
+              taskId: task.id,
+              title: "Nhiệm vụ mới được giao",
+              body: `${user.name} đã giao nhiệm vụ "${task.title}" (${task.code}).`,
+              linkUrl: `/tasks?taskId=${task.id}`,
+            },
+          });
+        }
 
         results.push(task);
       }

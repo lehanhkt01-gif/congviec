@@ -36,6 +36,7 @@ import {
   ReviewTaskModal,
   SubmitResultModal,
 } from "@/components/tasks/TaskActionModals";
+import { TaskSocialPanel } from "@/components/social/TaskSocialPanel";
 
 const STATUS_FILTERS: { value: "ALL" | TaskStatus; label: string }[] = [
   { value: "ALL", label: "Tất cả" },
@@ -554,6 +555,24 @@ export default function TasksPage() {
                     </div>
                   </div>
                 ) : null}
+
+                {/* Social Reactions & @mention Comments */}
+                <TaskSocialPanel
+                  taskId={task.id}
+                  initialReactionCount={
+                    (task as TaskItem & { reactionCount?: number })
+                      .reactionCount ?? 0
+                  }
+                  initialLikedByMe={
+                    (task as TaskItem & { likedByMe?: boolean }).likedByMe ??
+                    false
+                  }
+                  initialCommentCount={
+                    (task as TaskItem & { commentCount?: number })
+                      .commentCount ?? 0
+                  }
+                  isGuest={isGuest}
+                />
               </article>
             );
           })}

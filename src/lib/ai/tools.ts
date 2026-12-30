@@ -1,7 +1,15 @@
-import { Complexity, HourType, Prisma, Role, TaskStatus } from "@prisma/client";
+import {
+  AccountLayer,
+  Complexity,
+  HourType,
+  Prisma,
+  Role,
+  TaskStatus,
+} from "@prisma/client";
 import { addDays } from "date-fns";
 import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/auth";
+import { GuardUser, isGrassrootsAccount } from "@/lib/auth/grassroots-guard";
 import {
   buildTaskWhereScope,
   canAssignTaskToUser,
@@ -334,10 +342,62 @@ function hourTypeLabel(h: HourType): string {
   return h === HourType.MEETING ? "Giờ họp (0.6x)" : "Giờ sản phẩm (1.0x)";
 }
 
+async function resolveAiGuardUser(user: SessionUser): Promise<GuardUser> {
+  if (!isGrassrootsAccount(user)) {
+    return {
+      id: user.id,
+      role: user.role,
+      accountLayer: AccountLayer.COMMUNE_AGENCY,
+      orgCode: user.orgCode ?? "MTTQ",
+      villageCode: null,
+    };
+  }
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { accountLayer: true, orgCode: true, villageCode: true },
+  });
+  return {
+    id: user.id,
+    role: user.role,
+    accountLayer: dbUser?.accountLayer ?? AccountLayer.GRASSROOTS_VILLAGE,
+    orgCode: dbUser?.orgCode ?? user.orgCode ?? null,
+    villageCode: dbUser?.villageCode ?? null,
+  };
+}
+
+function buildAiTaskScope(user: SessionUser, guardUser: GuardUser): Prisma.TaskWhereInput {
+  if (isGrassrootsAccount(guardUser)) {
+    const branches: Prisma.TaskWhereInput[] = [];
+    if (guardUser.villageCode) {
+      branches.push({ villageCode: guardUser.villageCode });
+    }
+    if (guardUser.orgCode) {
+      branches.push({
+        OR: [
+          { assignee: { orgCode: guardUser.orgCode } },
+          { creator: { orgCode: guardUser.orgCode } },
+        ],
+      });
+    }
+    return {
+      AND: [
+        { taskLayer: AccountLayer.GRASSROOTS_VILLAGE },
+        branches.length > 0 ? { OR: branches } : { id: "__none__" },
+      ],
+    };
+  }
+
+  return {
+    AND: [buildTaskWhereScope(user), { taskLayer: AccountLayer.COMMUNE_AGENCY }],
+  };
+}
+
 async function handleQueryTasks(
   user: SessionUser,
   args: Record<string, unknown>
 ): Promise<AiToolExecutionResult> {
+  const guardUser = await resolveAiGuardUser(user);
+  const isGrassroots = isGrassrootsAccount(guardUser);
   const queryType =
     typeof args.queryType === "string" ? args.queryType.toLowerCase() : "summary";
   const search = typeof args.search === "string" ? args.search.trim() : "";
@@ -348,6 +408,22 @@ async function handleQueryTasks(
   const assigneeName =
     typeof args.assigneeName === "string" ? args.assigneeName.trim() : "";
   const now = new Date();
+
+  if (isGrassroots && (queryType === "catalog" || catalogCode)) {
+    return {
+      reply:
+        "Danh mục đầu việc chuẩn CV-01..CV-38 chỉ áp dụng cho khối cơ quan xã, không áp dụng cho tầng cơ sở thôn/buôn.",
+      pendingAction: null,
+    };
+  }
+
+  if (isGrassroots && queryType === "kpi") {
+    return {
+      reply:
+        "Tài khoản cơ sở thôn/buôn hoạt động theo chế độ báo cáo linh hoạt 2 trục (thôn/buôn & khối), không áp dụng chấm điểm KPI 100 điểm.",
+      pendingAction: null,
+    };
+  }
 
   // 1. Catalog lookup (CV-01..CV-38)
   if (queryType === "catalog" || catalogCode) {
@@ -392,10 +468,11 @@ async function handleQueryTasks(
     };
   }
 
-  const scopeWhere = buildTaskWhereScope(user);
+  const scopeWhere = buildAiTaskScope(user, guardUser);
   const filters: Prisma.TaskWhereInput[] = [scopeWhere];
 
   if (
+    !isGrassroots &&
     assigneeName &&
     (user.role === Role.EXECUTIVE ||
       user.role === Role.DEPUTY ||
@@ -585,6 +662,8 @@ async function handleCreateTaskTool(
     );
   }
 
+  const guardUser = await resolveAiGuardUser(user);
+  const isGrassroots = isGrassrootsAccount(guardUser);
   const now = new Date();
   let title = typeof args.title === "string" ? args.title.trim() : "";
   const description =
@@ -641,11 +720,12 @@ async function handleCreateTaskTool(
     orgCode: user.orgCode ?? "MTTQ",
   };
 
-  if (typeof args.assigneeName === "string" && args.assigneeName.trim()) {
+  if (!isGrassroots && typeof args.assigneeName === "string" && args.assigneeName.trim()) {
     const found = await prisma.user.findFirst({
       where: {
         isActive: true,
         deletedAt: null,
+        accountLayer: AccountLayer.COMMUNE_AGENCY,
         name: { contains: args.assigneeName.trim(), mode: "insensitive" },
       },
       select: { id: true, name: true, orgCode: true },
@@ -721,6 +801,12 @@ async function handleCreateTaskTool(
       complexity,
       hourType,
       estimatedMinutes,
+      ...(isGrassroots
+        ? {
+            taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+            villageCode: guardUser.villageCode,
+          }
+        : {}),
     },
   };
 
@@ -735,7 +821,8 @@ async function findScopedTask(
   taskCode?: string,
   taskQuery?: string
 ) {
-  const scopeWhere = buildTaskWhereScope(user);
+  const guardUser = await resolveAiGuardUser(user);
+  const scopeWhere = buildAiTaskScope(user, guardUser);
   const filters: Prisma.TaskWhereInput[] = [scopeWhere];
 
   if (taskCode) {

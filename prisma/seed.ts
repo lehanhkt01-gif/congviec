@@ -1,9 +1,13 @@
 import {
+  AccountLayer,
   Complexity,
+  GrassrootsReportStatus,
   HourType,
   LockWindowMode,
+  NotificationType,
   PrismaClient,
   Role,
+  TaskStatus,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
@@ -186,6 +190,9 @@ async function main() {
         role: u.role,
         orgCode: u.orgCode,
         vtvlCode: u.vtvlCode,
+        accountLayer: AccountLayer.COMMUNE_AGENCY,
+        villageCode: null,
+        villageName: null,
         weeklyHoursQuota: 40,
         passwordHash: defaultPasswordHash,
         isActive: true,
@@ -200,6 +207,9 @@ async function main() {
         role: u.role,
         orgCode: u.orgCode,
         vtvlCode: u.vtvlCode,
+        accountLayer: AccountLayer.COMMUNE_AGENCY,
+        villageCode: null,
+        villageName: null,
         weeklyHoursQuota: 40,
         passwordHash: defaultPasswordHash,
         isActive: true,
@@ -790,8 +800,476 @@ async function main() {
     where: { code: { in: legacySampleCodes } },
   });
 
+  // 5. Seed 10 sample VILLAGE_REP accounts (05 grassroots orgs across Thôn 1, Thôn Đoàn Kết, Buôn A)
+  const villageRepSeed = [
+    {
+      email: "ctmt.thon1@easupso.com",
+      name: "Nguyễn Văn An",
+      position: "Trưởng Ban Công tác Mặt trận Thôn 1",
+      orgCode: "BAN_CTMT",
+      villageCode: "THON_1",
+      villageName: "Thôn 1",
+      phone: "0914000101",
+      sortOrder: 201,
+    },
+    {
+      email: "nongdan.thon1@easupso.com",
+      name: "Trần Văn Bình",
+      position: "Chi hội trưởng Nông dân Thôn 1",
+      orgCode: "HOI_NONG_DAN",
+      villageCode: "THON_1",
+      villageName: "Thôn 1",
+      phone: "0914000102",
+      sortOrder: 202,
+    },
+    {
+      email: "phunu.thon1@easupso.com",
+      name: "Lê Thị Cúc",
+      position: "Chi hội trưởng Phụ nữ Thôn 1",
+      orgCode: "HOI_PHU_NU",
+      villageCode: "THON_1",
+      villageName: "Thôn 1",
+      phone: "0914000103",
+      sortOrder: 203,
+    },
+    {
+      email: "doantn.thon1@easupso.com",
+      name: "Phạm Minh Đức",
+      position: "Bí thư Chi đoàn Thôn 1",
+      orgCode: "DOAN_THANH_NIEN",
+      villageCode: "THON_1",
+      villageName: "Thôn 1",
+      phone: "0914000104",
+      sortOrder: 204,
+    },
+    {
+      email: "ccb.doanket@easupso.com",
+      name: "Hoàng Văn Dũng",
+      position: "Chi hội trưởng Cựu chiến binh Thôn Đoàn Kết",
+      orgCode: "HOI_CCB",
+      villageCode: "THON_DOAN_KET",
+      villageName: "Thôn Đoàn Kết",
+      phone: "0914000201",
+      sortOrder: 205,
+    },
+    {
+      email: "ctmt.doanket@easupso.com",
+      name: "Vũ Thị Em",
+      position: "Trưởng Ban Công tác Mặt trận Thôn Đoàn Kết",
+      orgCode: "BAN_CTMT",
+      villageCode: "THON_DOAN_KET",
+      villageName: "Thôn Đoàn Kết",
+      phone: "0914000202",
+      sortOrder: 206,
+    },
+    {
+      email: "phunu.doanket@easupso.com",
+      name: "Đỗ Thị Giang",
+      position: "Chi hội trưởng Phụ nữ Thôn Đoàn Kết",
+      orgCode: "HOI_PHU_NU",
+      villageCode: "THON_DOAN_KET",
+      villageName: "Thôn Đoàn Kết",
+      phone: "0914000203",
+      sortOrder: 207,
+    },
+    {
+      email: "ctmt.buona@easupso.com",
+      name: "Y Blứ Niê",
+      position: "Trưởng Ban Công tác Mặt trận Buôn A",
+      orgCode: "BAN_CTMT",
+      villageCode: "BUON_A",
+      villageName: "Buôn A",
+      phone: "0914000301",
+      sortOrder: 208,
+    },
+    {
+      email: "nongdan.buona@easupso.com",
+      name: "H' Mơ Êban",
+      position: "Chi hội trưởng Nông dân Buôn A",
+      orgCode: "HOI_NONG_DAN",
+      villageCode: "BUON_A",
+      villageName: "Buôn A",
+      phone: "0914000302",
+      sortOrder: 209,
+    },
+    {
+      email: "doantn.buona@easupso.com",
+      name: "Y Khăm Mlô",
+      position: "Bí thư Chi đoàn Buôn A",
+      orgCode: "DOAN_THANH_NIEN",
+      villageCode: "BUON_A",
+      villageName: "Buôn A",
+      phone: "0914000303",
+      sortOrder: 210,
+    },
+  ];
+
+  for (const v of villageRepSeed) {
+    const email = v.email.toLowerCase();
+    const record = await prisma.user.upsert({
+      where: { email },
+      update: {
+        name: v.name,
+        position: v.position,
+        role: Role.VILLAGE_REP,
+        orgCode: v.orgCode,
+        accountLayer: AccountLayer.GRASSROOTS_VILLAGE,
+        villageCode: v.villageCode,
+        villageName: v.villageName,
+        phone: v.phone,
+        sortOrder: v.sortOrder,
+        weeklyHoursQuota: 0,
+        passwordHash: defaultPasswordHash,
+        isActive: true,
+        mustChangePassword: false,
+        deletedAt: null,
+      },
+      create: {
+        email,
+        name: v.name,
+        position: v.position,
+        role: Role.VILLAGE_REP,
+        orgCode: v.orgCode,
+        accountLayer: AccountLayer.GRASSROOTS_VILLAGE,
+        villageCode: v.villageCode,
+        villageName: v.villageName,
+        phone: v.phone,
+        sortOrder: v.sortOrder,
+        weeklyHoursQuota: 0,
+        passwordHash: defaultPasswordHash,
+        isActive: true,
+        mustChangePassword: false,
+      },
+    });
+    userMap.set(email, record.id);
+  }
+
+  // 6. Seed 05 sample grassroots tasks/reports + comments (@mention) + reactions (HEART) + notifications
+  const now = new Date();
+  const vnToday = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  const vnMidnight = (dayOffset: number, hour = 0, minute = 0, second = 0) =>
+    new Date(
+      Date.UTC(
+        vnToday.getUTCFullYear(),
+        vnToday.getUTCMonth(),
+        vnToday.getUTCDate() + dayOffset,
+        hour,
+        minute,
+        second,
+        0
+      ) -
+        7 * 60 * 60 * 1000
+    );
+
+  const execId = userMap.get("lehanhkt01@gmail.com")!;
+  const deputyNdId = userMap.get("nguyenthimien3@gmail.com")!;
+  const deputyPnId = userMap.get("bunmisiu@gmail.com")!;
+  const repCtmtThon1 = userMap.get("ctmt.thon1@easupso.com")!;
+  const repNdThon1 = userMap.get("nongdan.thon1@easupso.com")!;
+  const repPnDoanKet = userMap.get("phunu.doanket@easupso.com")!;
+  const repCtmtBuonA = userMap.get("ctmt.buona@easupso.com")!;
+  const repTnBuonA = userMap.get("doantn.buona@easupso.com")!;
+
+  const grassrootsTasksSeed = [
+    {
+      code: "CS-2026-0001",
+      title: "Tổng vệ sinh đường làng, ngõ xóm và thu gom rác thải khu vực Thôn 1",
+      description:
+        "Ban Công tác Mặt trận Thôn 1 phối hợp các chi hội ra quân vệ sinh môi trường định kỳ.",
+      assigneeId: repCtmtThon1,
+      creatorId: repCtmtThon1,
+      approverId: execId,
+      scheduledDate: vnMidnight(-1),
+      startAt: vnMidnight(-1, 7, 30),
+      dueAt: vnMidnight(-1, 17, 0),
+      resultLockAt: vnMidnight(0, 23, 59, 59),
+      submittedAt: vnMidnight(-1, 16, 15),
+      completedAt: vnMidnight(-1, 16, 45),
+      status: TaskStatus.COMPLETED,
+      taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+      villageCode: "THON_1",
+      villageName: "Thôn 1",
+      grassrootsStatus: GrassrootsReportStatus.APPROVED,
+      reportSummary:
+        "Đã huy động 45 hộ dân Thôn 1 phát quang 1,8 km đường nội thôn và phân loại 120 kg rác tái chế.",
+      reportAttachments: [
+        { fileName: "anh-ra-quan-thon1.jpg", fileUrl: "/uploads/demo/thon1-vsmt.jpg" },
+      ],
+      reviewedById: execId,
+      reviewedAt: vnMidnight(-1, 17, 30),
+    },
+    {
+      code: "CS-2026-0002",
+      title: "Rà soát hộ hội viên Nông dân Thôn 1 đăng ký vay vốn phát triển kinh tế",
+      description:
+        "Tổng hợp danh sách hộ hội viên có nhu cầu vay vốn Quỹ Hỗ trợ nông dân quý hiện tại.",
+      assigneeId: repNdThon1,
+      creatorId: deputyNdId,
+      approverId: deputyNdId,
+      scheduledDate: vnMidnight(0),
+      startAt: vnMidnight(0, 8, 0),
+      dueAt: vnMidnight(0, 17, 0),
+      resultLockAt: vnMidnight(1, 23, 59, 59),
+      submittedAt: vnMidnight(0, 10, 30),
+      completedAt: null,
+      status: TaskStatus.PENDING_REVIEW,
+      taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+      villageCode: "THON_1",
+      villageName: "Thôn 1",
+      grassrootsStatus: GrassrootsReportStatus.RECEIVED,
+      reportSummary:
+        "Đã rà soát 14 hộ hội viên đủ điều kiện, đang hoàn thiện biên bản bình xét tại chi hội.",
+      reportAttachments: [
+        { fileName: "danh-sach-vay-von-thon1.pdf", fileUrl: "/uploads/demo/thon1-vayvon.pdf" },
+      ],
+      reviewedById: deputyNdId,
+      reviewedAt: vnMidnight(0, 11, 0),
+    },
+    {
+      code: "CS-2026-0003",
+      title: "Sinh hoạt mô hình '5 không, 3 sạch' tại Chi hội Phụ nữ Thôn Đoàn Kết",
+      description:
+        "Tuyên truyền phân loại rác tại nguồn và kiểm tra tuyến đường hoa phụ nữ tự quản.",
+      assigneeId: repPnDoanKet,
+      creatorId: repPnDoanKet,
+      approverId: deputyPnId,
+      scheduledDate: vnMidnight(0),
+      startAt: vnMidnight(0, 8, 0),
+      dueAt: vnMidnight(0, 17, 0),
+      resultLockAt: vnMidnight(1, 23, 59, 59),
+      submittedAt: vnMidnight(0, 14, 0),
+      completedAt: null,
+      status: TaskStatus.PENDING_REVIEW,
+      taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+      villageCode: "THON_DOAN_KET",
+      villageName: "Thôn Đoàn Kết",
+      grassrootsStatus: GrassrootsReportStatus.SUBMITTED,
+      reportSummary:
+        "Có 38 hội viên tham dự sinh hoạt chuyên đề, bổ sung trồng mới 60m đường hoa trước nhà văn hóa.",
+      reportAttachments: [],
+      reviewedById: null,
+      reviewedAt: null,
+    },
+    {
+      code: "CS-2026-0004",
+      title: "Họp Ban Công tác Mặt trận Buôn A bình xét hộ nghèo, cận nghèo bổ sung",
+      description:
+        "Tổng hợp ý kiến cử tri và biên bản bình xét công khai tại nhà sinh hoạt cộng đồng Buôn A.",
+      assigneeId: repCtmtBuonA,
+      creatorId: repCtmtBuonA,
+      approverId: execId,
+      scheduledDate: vnMidnight(-1),
+      startAt: vnMidnight(-1, 8, 0),
+      dueAt: vnMidnight(-1, 17, 0),
+      resultLockAt: vnMidnight(0, 23, 59, 59),
+      submittedAt: vnMidnight(-1, 15, 20),
+      completedAt: null,
+      status: TaskStatus.RETURNED,
+      taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+      villageCode: "BUON_A",
+      villageName: "Buôn A",
+      grassrootsStatus: GrassrootsReportStatus.NEEDS_INFO,
+      reportSummary:
+        "Đã họp 28 hộ đại diện tại Buôn A và lập danh sách đề nghị xem xét 03 hộ khó khăn đột xuất.",
+      reportAttachments: [],
+      reviewedById: execId,
+      reviewedAt: vnMidnight(-1, 16, 40),
+    },
+    {
+      code: "CS-2026-0005",
+      title: "Chi đoàn Buôn A tổ chức ngày thứ Bảy tình nguyện hỗ trợ cài đặt VNeID",
+      description:
+        "Hướng dẫn đoàn viên, thanh niên và bà con Buôn A kích hoạt định danh điện tử mức 2.",
+      assigneeId: repTnBuonA,
+      creatorId: repTnBuonA,
+      approverId: execId,
+      scheduledDate: vnMidnight(1),
+      startAt: vnMidnight(1, 7, 30),
+      dueAt: vnMidnight(1, 17, 0),
+      resultLockAt: vnMidnight(2, 23, 59, 59),
+      submittedAt: null,
+      completedAt: null,
+      status: TaskStatus.SCHEDULED,
+      taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+      villageCode: "BUON_A",
+      villageName: "Buôn A",
+      grassrootsStatus: null,
+      reportSummary: null,
+      reportAttachments: [],
+      reviewedById: null,
+      reviewedAt: null,
+    },
+  ];
+
+  const grassrootsTaskMap = new Map<string, string>();
+  for (const gt of grassrootsTasksSeed) {
+    const saved = await prisma.task.upsert({
+      where: { code: gt.code },
+      update: {
+        title: gt.title,
+        description: gt.description,
+        assigneeId: gt.assigneeId,
+        creatorId: gt.creatorId,
+        approverId: gt.approverId,
+        scheduledDate: gt.scheduledDate,
+        startAt: gt.startAt,
+        dueAt: gt.dueAt,
+        resultLockAt: gt.resultLockAt,
+        submittedAt: gt.submittedAt,
+        completedAt: gt.completedAt,
+        status: gt.status,
+        taskLayer: gt.taskLayer,
+        villageCode: gt.villageCode,
+        villageName: gt.villageName,
+        grassrootsStatus: gt.grassrootsStatus,
+        reportSummary: gt.reportSummary,
+        reportAttachments: gt.reportAttachments,
+        reviewedById: gt.reviewedById,
+        reviewedAt: gt.reviewedAt,
+        complexity: Complexity.NORMAL,
+        hourType: HourType.PRODUCT,
+        estimatedMinutes: 180,
+      },
+      create: {
+        code: gt.code,
+        title: gt.title,
+        description: gt.description,
+        assigneeId: gt.assigneeId,
+        creatorId: gt.creatorId,
+        approverId: gt.approverId,
+        scheduledDate: gt.scheduledDate,
+        startAt: gt.startAt,
+        dueAt: gt.dueAt,
+        resultLockAt: gt.resultLockAt,
+        submittedAt: gt.submittedAt,
+        completedAt: gt.completedAt,
+        status: gt.status,
+        taskLayer: gt.taskLayer,
+        villageCode: gt.villageCode,
+        villageName: gt.villageName,
+        grassrootsStatus: gt.grassrootsStatus,
+        reportSummary: gt.reportSummary,
+        reportAttachments: gt.reportAttachments,
+        reviewedById: gt.reviewedById,
+        reviewedAt: gt.reviewedAt,
+        complexity: Complexity.NORMAL,
+        hourType: HourType.PRODUCT,
+        estimatedMinutes: 180,
+      },
+    });
+    grassrootsTaskMap.set(gt.code, saved.id);
+  }
+
+  const cs1Id = grassrootsTaskMap.get("CS-2026-0001")!;
+  const cs2Id = grassrootsTaskMap.get("CS-2026-0002")!;
+  const cs4Id = grassrootsTaskMap.get("CS-2026-0004")!;
+
+  // Seed idempotent sample comments with @mention
+  const existingCommentsCount = await prisma.taskComment.count({
+    where: { taskId: { in: [cs1Id, cs2Id, cs4Id] } },
+  });
+  let sampleMentionCommentId: string | undefined;
+  if (existingCommentsCount === 0) {
+    const c1 = await prisma.taskComment.create({
+      data: {
+        taskId: cs1Id,
+        authorId: repCtmtThon1,
+        content:
+          "Nhờ @Trần Văn Bình phối hợp nhắc bà con xóm trên tập kết rác đúng điểm trước 16h00.",
+        mentionedUserIds: [repNdThon1],
+      },
+    });
+    sampleMentionCommentId = c1.id;
+
+    await prisma.taskComment.create({
+      data: {
+        taskId: cs2Id,
+        authorId: deputyNdId,
+        content:
+          "Đã tiếp nhận báo cáo Thôn 1, @Trần Văn Bình bổ sung thêm chữ ký xác nhận của Ban tự quản thôn nhé.",
+        mentionedUserIds: [repNdThon1],
+      },
+    });
+
+    await prisma.taskComment.create({
+      data: {
+        taskId: cs4Id,
+        authorId: execId,
+        content:
+          "Đề nghị @Y Blứ Niê chụp bổ sung biên bản họp dân Buôn A có chữ ký chủ tọa để xã tổng hợp.",
+        mentionedUserIds: [repCtmtBuonA],
+      },
+    });
+  }
+
+  // Seed idempotent HEART reactions
+  const reactionPairs = [
+    { taskId: cs1Id, userId: execId },
+    { taskId: cs1Id, userId: repNdThon1 },
+    { taskId: cs2Id, userId: deputyNdId },
+  ];
+  for (const r of reactionPairs) {
+    await prisma.taskReaction.upsert({
+      where: {
+        taskId_userId_emoji: {
+          taskId: r.taskId,
+          userId: r.userId,
+          emoji: "HEART",
+        },
+      },
+      update: {},
+      create: {
+        taskId: r.taskId,
+        userId: r.userId,
+        emoji: "HEART",
+      },
+    });
+  }
+
+  // Seed idempotent sample notifications
+  const existingNotifCount = await prisma.notification.count({
+    where: { recipientId: { in: [repNdThon1, repCtmtBuonA, execId] } },
+  });
+  if (existingNotifCount === 0) {
+    await prisma.notification.createMany({
+      data: [
+        {
+          recipientId: repNdThon1,
+          actorId: repCtmtThon1,
+          type: NotificationType.MENTION,
+          taskId: cs1Id,
+          commentId: sampleMentionCommentId ?? null,
+          title: "Bạn được nhắc tên trong báo cáo Thôn 1",
+          body: "Nguyễn Văn An đã nhắc @Trần Văn Bình trong trao đổi về tổng vệ sinh Thôn 1.",
+          linkUrl: `/grassroots?taskId=${cs1Id}`,
+          isRead: false,
+        },
+        {
+          recipientId: repCtmtBuonA,
+          actorId: execId,
+          type: NotificationType.REPORT_STATUS,
+          taskId: cs4Id,
+          title: "Báo cáo Buôn A cần bổ sung thông tin",
+          body: "Thủ trưởng cơ quan đề nghị bổ sung biên bản họp dân Buôn A.",
+          linkUrl: `/grassroots?taskId=${cs4Id}`,
+          isRead: false,
+        },
+        {
+          recipientId: execId,
+          actorId: repPnDoanKet,
+          type: NotificationType.GRASSROOTS_REPORT,
+          taskId: grassrootsTaskMap.get("CS-2026-0003")!,
+          title: "Báo cáo cơ sở mới từ Thôn Đoàn Kết",
+          body: "Đỗ Thị Giang vừa gửi báo cáo sinh hoạt mô hình '5 không, 3 sạch'.",
+          linkUrl: `/grassroots?taskId=${grassrootsTaskMap.get("CS-2026-0003")!}`,
+          isRead: false,
+        },
+      ],
+    });
+  }
+
   console.log(
-    `Seeded ${usersSeed.length} users (${userMap.size} mapped), ${catalogSeed.length} VTVL catalog items (${catalogMap.size} mapped), with 0 sample tasks.`
+    `Seeded ${usersSeed.length} agency users + ${villageRepSeed.length} village reps (${userMap.size} mapped), ${catalogSeed.length} VTVL catalog items (${catalogMap.size} mapped), and ${grassrootsTasksSeed.length} grassroots reports.`
   );
 }
 

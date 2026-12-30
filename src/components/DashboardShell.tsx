@@ -9,12 +9,14 @@ import {
   ClipboardList,
   FileSpreadsheet,
   LogOut,
+  MapPin,
   Plus,
   PlusCircle,
   Users,
 } from "lucide-react";
 import type { UserProfile } from "@/components/types";
 import { QuickAiChatbot } from "@/components/ai/QuickAiChatbot";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 export interface DashboardShellProps {
   children: React.ReactNode;
@@ -64,55 +66,86 @@ export function DashboardShell({ children }: DashboardShellProps) {
     };
   }, [isLoginPage, router]);
 
+  const isGuest = user?.role === "GUEST";
+  const isExecutive = user?.role === "EXECUTIVE";
+  const isVillageRep = (user?.role as string | undefined) === "VILLAGE_REP";
+  const isCommuneStaff =
+    user?.role === "EXECUTIVE" ||
+    user?.role === "DEPUTY" ||
+    user?.role === "STAFF";
+
+  useEffect(() => {
+    if (!isVillageRep || isLoginPage) return;
+    if (pathname !== "/grassroots" && !pathname.startsWith("/grassroots/")) {
+      router.replace("/grassroots");
+    }
+  }, [isVillageRep, isLoginPage, pathname, router]);
+
   if (isLoginPage) {
     return <div className="min-h-screen bg-surface-warm">{children}</div>;
   }
 
-  const isGuest = user?.role === "GUEST";
-  const isExecutive = user?.role === "EXECUTIVE";
-
-  const navItems = [
-    {
-      href: "/dashboard",
-      label: "Tổng quan",
-      mobileLabel: "Tổng quan",
-      icon: BarChart3,
-      visible: true,
-      isFloating: false,
-    },
-    {
-      href: "/tasks",
-      label: "Công việc",
-      mobileLabel: "Công việc",
-      icon: ClipboardList,
-      visible: true,
-      isFloating: false,
-    },
-    {
-      href: "/tasks/new",
-      label: "Thêm việc",
-      mobileLabel: "Thêm việc",
-      icon: PlusCircle,
-      visible: !isGuest,
-      isFloating: true,
-    },
-    {
-      href: "/reports",
-      label: "Báo cáo",
-      mobileLabel: "Báo cáo",
-      icon: FileSpreadsheet,
-      visible: !isGuest,
-      isFloating: false,
-    },
-    {
-      href: "/staff",
-      label: "Cán bộ",
-      mobileLabel: "Cán bộ",
-      icon: Users,
-      visible: isExecutive,
-      isFloating: false,
-    },
-  ].filter((item) => item.visible);
+  const navItems = isVillageRep
+    ? [
+        {
+          href: "/grassroots",
+          label: "Cổng cơ sở (Thôn/Buôn)",
+          mobileLabel: "Cổng cơ sở",
+          icon: MapPin,
+          visible: true,
+          isFloating: false,
+        },
+      ]
+    : [
+        {
+          href: "/dashboard",
+          label: "Tổng quan",
+          mobileLabel: "Tổng quan",
+          icon: BarChart3,
+          visible: true,
+          isFloating: false,
+        },
+        {
+          href: "/tasks",
+          label: "Công việc",
+          mobileLabel: "Công việc",
+          icon: ClipboardList,
+          visible: true,
+          isFloating: false,
+        },
+        {
+          href: "/tasks/new",
+          label: "Thêm việc",
+          mobileLabel: "Thêm việc",
+          icon: PlusCircle,
+          visible: !isGuest,
+          isFloating: true,
+        },
+        {
+          href: "/grassroots",
+          label: "Cơ sở (20 thôn, buôn)",
+          mobileLabel: "Cơ sở",
+          icon: MapPin,
+          visible: isCommuneStaff,
+          isFloating: false,
+        },
+        {
+          href: "/reports",
+          label: "Báo cáo",
+          mobileLabel: "Báo cáo",
+          icon: FileSpreadsheet,
+          visible: !isGuest,
+          isFloating: false,
+        },
+        {
+          href: "/staff",
+          label: "Cán bộ",
+          mobileLabel: "Cán bộ",
+          icon: Users,
+          visible: isExecutive,
+          isFloating: false,
+        },
+      ].filter((item) => item.visible);
 
   async function handleSignOut() {
     await signOut({ callbackUrl: "/login" });
@@ -124,7 +157,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
       <header className="sticky top-0 z-30 border-b-2 border-blue-500 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
           <Link
-            href="/dashboard"
+            href={isVillageRep ? "/grassroots" : "/dashboard"}
             className="group flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
           >
             {/* Blue Rounded Square Emblem (MTTQ Lotus + Star) */}
@@ -234,6 +267,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               <div className="h-9 w-24 animate-pulse rounded-lg bg-stone-200" />
             ) : user ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
+                <NotificationBell />
                 <div className="hidden text-right sm:block">
                   <p className="text-xs font-bold leading-tight text-stone-900">
                     {user.name}
@@ -247,7 +281,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
                   onClick={handleSignOut}
                   title="Đăng xuất"
                   aria-label="Đăng xuất"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-stone-200 bg-surface-card text-stone-700 transition-colors hover:bg-surface-muted hover:text-accent active:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-[36px] md:min-w-[36px]"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-stone-200 bg-surface-card text-stone-700 transition-colors hover:bg-surface-muted hover:text-accent active:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-[38px] md:min-w-[38px]"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>

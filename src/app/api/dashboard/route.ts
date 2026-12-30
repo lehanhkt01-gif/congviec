@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Complexity, HourType, Prisma, Role, TaskStatus } from "@prisma/client";
+import {
+  AccountLayer,
+  Complexity,
+  HourType,
+  Prisma,
+  Role,
+  TaskStatus,
+} from "@prisma/client";
 import { prisma } from "@/lib/auth";
+import { assertCommuneAgencyAccess } from "@/lib/auth/grassroots-guard";
 import {
   calculateUserKpiSummary,
   classifyKpiScore,
@@ -15,6 +23,7 @@ import { handleApiError } from "@/app/api/_lib/response";
 export async function GET(req: NextRequest) {
   try {
     const user = await requireSession();
+    assertCommuneAgencyAccess(user);
     const { searchParams } = new URL(req.url);
 
     const requestedMode =
@@ -58,6 +67,7 @@ export async function GET(req: NextRequest) {
       where: {
         AND: [
           modeScope,
+          { taskLayer: AccountLayer.COMMUNE_AGENCY },
           {
             scheduledDate: {
               gte: range.start,
@@ -81,9 +91,15 @@ export async function GET(req: NextRequest) {
               id: user.id,
               isActive: true,
               deletedAt: null,
+              accountLayer: AccountLayer.COMMUNE_AGENCY,
               role: { not: Role.GUEST },
             }
-          : { isActive: true, deletedAt: null, role: { not: Role.GUEST } },
+          : {
+              isActive: true,
+              deletedAt: null,
+              accountLayer: AccountLayer.COMMUNE_AGENCY,
+              role: { not: Role.GUEST },
+            },
       select: {
         id: true,
         name: true,
@@ -271,6 +287,7 @@ export async function GET(req: NextRequest) {
       where: {
         AND: [
           modeScope,
+          { taskLayer: AccountLayer.COMMUNE_AGENCY },
           {
             scheduledDate: {
               gt: todayEnd,

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { Role } from "@prisma/client";
+import { AccountLayer, Role } from "@prisma/client";
 
 const mockAuth = vi.fn();
 const mockUserFindUnique = vi.fn();
@@ -483,6 +483,7 @@ describe("Staff Management RBAC, Safety Guards, Dashboard Filter & Seed Integrit
           where: {
             isActive: true,
             deletedAt: null,
+            accountLayer: AccountLayer.COMMUNE_AGENCY,
             role: { not: Role.GUEST },
           },
         })

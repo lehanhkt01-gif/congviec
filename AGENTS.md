@@ -43,3 +43,20 @@
 - **Backend & Thời gian cứng:** `src/lib/time-guard.ts` (`Asia/Ho_Chi_Minh`, `dueAt` 403, `resultLockAt` `T+1` `CALENDAR_DAY`/`WORKING_DAY` 403), `src/jobs/auto-lock-cron.ts` (`*/15` & `00:01` chốt `INCOMPLETE_OVERDUE`), `src/lib/kpi-engine.ts` (`335/2025/NĐ-CP` & `05-HD/TU`), `src/lib/report-docx.ts` (NĐ `30/2020/NĐ-CP`), `src/lib/report-xlsx.ts`, `src/app/api/**` (bao gồm CRUD `/api/users` & `/api/users/[id]` chỉ `EXECUTIVE`, soft/hard-delete, chống tự khóa `EXECUTIVE` duy nhất, lọc `GUEST` & tài khoản khóa khỏi `/api/dashboard`).
 - **Giao diện Hallmark PWA:** `src/app/(dashboard)/**`, `src/components/**`, `public/manifest.json` (nền `#FAF9F6`, accent `#B91C1C`, 2 chế độ Toàn cơ quan / Cá nhân, trang `/staff` quản trị & phân quyền cán bộ cho `EXECUTIVE`, tối ưu Mobile-First `360px–430px` với Bottom Navigation Bar, Card View, 2x2 KPI grid, tab Tiến độ/Nhiệt tải, 8 trạng thái component, `GUEST` read-only 100%).
 - **Kiểm định (`tests/**`):** Vitest (`npm test` — 6 files, 36/36 tests, bao gồm `tests/staff-management-rbac.test.ts`), TypeScript (`npm run typecheck`), ESLint (`npm run lint`), và Next.js standalone build (`npm run build`) đều đạt `exit code 0`. (Lưu ý: máy trạm Windows hiện chưa cài `docker` CLI nên cấu hình `docker-compose.yml` được kiểm tra bằng bộ test YAML/bảo mật tự động trong `tests/infra-security.test.ts`).
+
+---
+
+## Trạng thái mở rộng Cơ sở 20 thôn/buôn & Tương tác xã hội (2026-12-30)
+
+- **Tầng Cơ sở (`GRASSROOTS_VILLAGE` — 20 thôn/buôn x 05 khối = 100 tài khoản):**
+  - `src/lib/constants/villages.ts`, `src/lib/auth/grassroots-guard.ts`, `prisma/schema.prisma`, `prisma/seed.ts`, `prisma/demo-store.ts`.
+  - Cô lập Zero-Leak 2 tầng: `VILLAGE_REP` bị chặn `403` trên toàn bộ API nội bộ cơ quan (`/api/dashboard`, `/api/users`, `/api/reports/docx`, `/api/reports/xlsx`, `/api/tasks`, `/api/tasks/[id]`), không làm sai lệch KPI 10 cán bộ cơ quan, và không áp khóa cứng `T+1` cho báo cáo cơ sở.
+  - Phạm vi 2 trục cho `VILLAGE_REP`: xem/tương tác công việc cùng `villageCode` HOẶC cùng `orgCode`; chặn `403` khi khác thôn và khác khối.
+  - Phân cấp quản trị tài khoản & duyệt báo cáo cơ sở: `EXECUTIVE` quản đủ 05 khối (`BAN_CTMT`, `HOI_NONG_DAN`, `HOI_PHU_NU`, `DOAN_THANH_NIEN`, `HOI_CCB`); `DEPUTY` chỉ quản đúng `orgCode` đoàn thể mình phụ trách.
+- **Tương tác xã hội & Thông báo:**
+  - `src/app/api/tasks/[id]/comments/route.ts`, `src/app/api/tasks/[id]/reactions/route.ts`, `src/app/api/users/mentionable/route.ts`, `src/app/api/notifications/**`, `src/components/notifications/NotificationBell.tsx`, `src/components/social/TaskSocialPanel.tsx`, `src/app/(dashboard)/grassroots/page.tsx`.
+- **Kiểm định nghiệm thu (2026-12-30):**
+  - TypeScript (`node ./node_modules/typescript/bin/tsc --noEmit`): `exit code 0`.
+  - ESLint (`node ./node_modules/eslint/bin/eslint.js ... --max-warnings=0`): `exit code 0` (0 errors, 0 warnings).
+  - Vitest (`node ./node_modules/vitest/vitest.mjs run`): **9/9 files, 59/59 tests PASS** (bao gồm `tests/grassroots-social-rbac.test.ts` 13/13 tests và `tests/staff-management-rbac.test.ts` 14/14 tests).
+  - Next.js standalone build (`NEXT_TELEMETRY_DISABLED=1`): Biên dịch toàn bộ route (`/dashboard`, `/grassroots`, `/login`, `/reports`, `/staff`, `/tasks`, `/tasks/new`, `/api/**`) và xuất `.next/standalone/server.js` + `.next/BUILD_ID` thành công (trên Windows sandbox tiến trình con không tự thoát sau khi in bảng route).

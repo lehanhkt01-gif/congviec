@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Role } from "@prisma/client";
+import { AccountLayer, Role } from "@prisma/client";
 import { prisma } from "@/lib/auth";
+import { assertCommuneAgencyAccess } from "@/lib/auth/grassroots-guard";
 import {
   calculateUserKpiSummary,
   EaSupCutoffCycle,
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
       Role.DEPUTY,
       Role.STAFF,
     ]);
+    assertCommuneAgencyAccess(user);
     const { searchParams } = new URL(req.url);
 
     const period = (searchParams.get("period") as ReportPeriod | null) ?? "MONTH";
@@ -55,6 +57,7 @@ export async function GET(req: NextRequest) {
       where: {
         AND: [
           scope,
+          { taskLayer: AccountLayer.COMMUNE_AGENCY },
           ...(filterIds ? [{ assigneeId: { in: filterIds } }] : []),
           {
             scheduledDate: {
@@ -74,8 +77,18 @@ export async function GET(req: NextRequest) {
 
     const users = await prisma.user.findMany({
       where: filterIds
-        ? { id: { in: filterIds }, isActive: true, deletedAt: null }
-        : { isActive: true, deletedAt: null, role: { not: Role.GUEST } },
+        ? {
+            id: { in: filterIds },
+            isActive: true,
+            deletedAt: null,
+            accountLayer: AccountLayer.COMMUNE_AGENCY,
+          }
+        : {
+            isActive: true,
+            deletedAt: null,
+            accountLayer: AccountLayer.COMMUNE_AGENCY,
+            role: { not: Role.GUEST },
+          },
       select: { id: true, name: true, position: true },
       orderBy: [{ sortOrder: "asc" }, { role: "asc" }, { name: "asc" }],
     });

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { Prisma, Role } from "@prisma/client";
+import { AccountLayer, Prisma, Role } from "@prisma/client";
 import { prisma } from "@/lib/auth";
+import { assertCommuneAgencyAccess } from "@/lib/auth/grassroots-guard";
 import { RbacError, requireRole, requireSession } from "@/lib/rbac";
 import { handleApiError } from "@/app/api/_lib/response";
 
@@ -40,6 +41,7 @@ function getClientIp(req: NextRequest): string | null {
 export async function GET() {
   try {
     const sessionUser = await requireSession();
+    assertCommuneAgencyAccess(sessionUser);
 
     if (sessionUser.role === Role.GUEST) {
       throw new RbacError(
@@ -50,6 +52,7 @@ export async function GET() {
 
     if (sessionUser.role === Role.EXECUTIVE) {
       const users = await prisma.user.findMany({
+        where: { accountLayer: AccountLayer.COMMUNE_AGENCY },
         select: EXECUTIVE_USER_SELECT,
         orderBy: [
           { isActive: "desc" },
@@ -66,6 +69,7 @@ export async function GET() {
       where: {
         isActive: true,
         deletedAt: null,
+        accountLayer: AccountLayer.COMMUNE_AGENCY,
         role: { not: Role.GUEST },
       },
       select: {
@@ -88,6 +92,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const actor = await requireRole([Role.EXECUTIVE]);
+    assertCommuneAgencyAccess(actor);
 
     let body: Record<string, unknown>;
     try {
