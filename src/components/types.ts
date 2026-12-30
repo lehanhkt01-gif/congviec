@@ -51,6 +51,7 @@ export interface UserProfile {
   orgCode?: string;
   villageCode?: string | null;
   villageName?: string | null;
+  avatarUrl?: string | null;
   weeklyHoursQuota?: number;
   sortOrder?: number;
   isActive?: boolean;

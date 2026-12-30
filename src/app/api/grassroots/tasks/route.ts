@@ -281,7 +281,9 @@ export async function POST(req: NextRequest) {
         : null;
 
     const requestedVillageCode =
-      typeof body.villageCode === "string" && body.villageCode.trim()
+      user.role === Role.VILLAGE_REP
+        ? user.villageCode ?? ""
+        : typeof body.villageCode === "string" && body.villageCode.trim()
         ? body.villageCode.trim().toUpperCase()
         : user.villageCode ?? "";
 
@@ -298,10 +300,15 @@ export async function POST(req: NextRequest) {
       villageName = VILLAGE_MAP[requestedVillageCode].name;
     }
 
-    const requestedOrgCode =
+    const rawBodyOrgCode =
       typeof body.orgCode === "string" && body.orgCode.trim()
         ? body.orgCode.trim().toUpperCase()
         : user.orgCode;
+
+    const requestedOrgCode =
+      user.role === Role.VILLAGE_REP && user.orgCode !== "BAN_CTMT"
+        ? user.orgCode
+        : rawBodyOrgCode;
 
     if (
       requestedOrgCode &&
@@ -335,12 +342,34 @@ export async function POST(req: NextRequest) {
     const code = `CS-${yearStr}-${randomSuffix}-${timeTail}`;
 
     const created = await prisma.$transaction(async (tx) => {
+      let targetAssigneeId = user.id;
+      if (
+        villageCode &&
+        requestedOrgCode &&
+        requestedOrgCode !== user.orgCode
+      ) {
+        const matchedRep = await tx.user.findFirst({
+          where: {
+            role: Role.VILLAGE_REP,
+            accountLayer: AccountLayer.GRASSROOTS_VILLAGE,
+            villageCode,
+            orgCode: requestedOrgCode,
+            isActive: true,
+            deletedAt: null,
+          },
+          select: { id: true },
+        });
+        if (matchedRep) {
+          targetAssigneeId = matchedRep.id;
+        }
+      }
+
       const task = await tx.task.create({
         data: {
           code,
           title,
           description,
-          assigneeId: user.id,
+          assigneeId: targetAssigneeId,
           creatorId: user.id,
           scheduledDate,
           startAt,
@@ -399,6 +428,21 @@ export async function POST(req: NextRequest) {
         },
         select: { id: true },
       });
+
+      if (targetAssigneeId !== user.id) {
+        const locationLabel = villageName ? `${villageName} - ` : "";
+        await tx.notification.create({
+          data: {
+            recipientId: targetAssigneeId,
+            actorId: user.id,
+            type: NotificationType.NEW_TASK,
+            taskId: task.id,
+            title: "Công việc cơ sở mới được giao",
+            body: `${user.name} (${locationLabel}${requestedOrgCode}) đã tạo việc "${task.title}" (${task.code}).`,
+            linkUrl: `/grassroots?taskId=${task.id}`,
+          },
+        });
+      }
 
       if (recipients.length > 0) {
         const locationLabel = villageName ? `${villageName} - ` : "";

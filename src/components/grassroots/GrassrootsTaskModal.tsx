@@ -33,6 +33,7 @@ export function GrassrootsTaskModal({
   currentUser,
 }: GrassrootsTaskModalProps) {
   const isVillageRep = (currentUser?.role as string | undefined) === "VILLAGE_REP";
+  const isBanCtmtRep = isVillageRep && currentUser?.orgCode === "BAN_CTMT";
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -85,7 +86,11 @@ export function GrassrootsTaskModal({
           villageCode: isVillageRep
             ? currentUser?.villageCode ?? villageCode
             : villageCode,
-          orgCode: isVillageRep ? currentUser?.orgCode ?? orgCode : orgCode,
+          orgCode: isVillageRep
+            ? isBanCtmtRep
+              ? orgCode
+              : currentUser?.orgCode ?? orgCode
+            : orgCode,
           reportAttachments: attachments.map((a) => ({
             fileName: a.fileName,
             fileUrl: a.fileUrl,
@@ -131,11 +136,47 @@ export function GrassrootsTaskModal({
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {isVillageRep ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-surface-warm px-3 py-2 text-xs">
-            <span className="font-bold text-stone-900">{fixedVillageLabel}</span>
-            <span className="text-stone-400">·</span>
-            <span className="font-semibold text-accent">{fixedOrgLabel}</span>
-          </div>
+          isBanCtmtRep ? (
+            <div className="space-y-2.5 rounded-lg border border-stone-200 bg-surface-warm p-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-bold text-stone-900">
+                  {fixedVillageLabel}
+                </span>
+                <span className="text-stone-400">·</span>
+                <span className="font-semibold text-accent">
+                  Ban CTMT giao / báo cáo cho đoàn thể tại thôn
+                </span>
+              </div>
+              <div>
+                <label
+                  htmlFor="gr-rep-org"
+                  className="mb-1 block text-xs font-bold text-stone-800"
+                >
+                  Chọn Tổ chức / Đoàn thể thực hiện tại {fixedVillageLabel}
+                </label>
+                <select
+                  id="gr-rep-org"
+                  value={orgCode}
+                  onChange={(e) => setOrgCode(e.target.value)}
+                  className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-sm text-stone-900 focus:border-accent focus:outline-none sm:min-h-[40px]"
+                >
+                  {GRASSROOTS_ORGS.map((o) => (
+                    <option key={o.code} value={o.code}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 bg-surface-warm px-3 py-2 text-xs">
+              <span className="font-bold text-stone-900">
+                {fixedVillageLabel}
+              </span>
+              <span className="text-stone-400">·</span>
+              <span className="font-semibold text-accent">{fixedOrgLabel}</span>
+            </div>
+          )
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>

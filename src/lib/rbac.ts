@@ -18,6 +18,7 @@ export interface SessionUser {
   orgCode?: string;
   villageCode?: string | null;
   villageName?: string | null;
+  avatarUrl?: string | null;
   vtvlCode?: string | null;
   weeklyHoursQuota?: number;
   mustChangePassword?: boolean;
@@ -57,6 +58,7 @@ export async function requireSession(): Promise<SessionUser> {
       orgCode: true,
       villageCode: true,
       villageName: true,
+      avatarUrl: true,
       vtvlCode: true,
       weeklyHoursQuota: true,
       isActive: true,
@@ -79,6 +81,7 @@ export async function requireSession(): Promise<SessionUser> {
     orgCode: dbUser.orgCode,
     villageCode: dbUser.villageCode,
     villageName: dbUser.villageName,
+    avatarUrl: dbUser.avatarUrl,
     vtvlCode: dbUser.vtvlCode,
     weeklyHoursQuota: dbUser.weeklyHoursQuota,
     mustChangePassword: dbUser.mustChangePassword,

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -17,6 +18,7 @@ import {
 import type { UserProfile } from "@/components/types";
 import { QuickAiChatbot } from "@/components/ai/QuickAiChatbot";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
 
 export interface DashboardShellProps {
   children: React.ReactNode;
@@ -27,6 +29,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const isLoginPage = pathname === "/login";
 
@@ -268,15 +271,49 @@ export function DashboardShell({ children }: DashboardShellProps) {
             ) : user ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <NotificationBell />
-                <div className="hidden text-right sm:block">
-                  <p className="text-xs font-bold leading-tight text-stone-900">
-                    {user.name}
-                  </p>
-                  <p className="text-[11px] leading-tight text-stone-600">
-                    {user.position}
-                    {user.villageName ? ` · ${user.villageName}` : ""}
-                  </p>
-                </div>
+                {isGuest ? (
+                  <div className="hidden text-right sm:block">
+                    <p className="text-xs font-bold leading-tight text-stone-900">
+                      {user.name}
+                    </p>
+                    <p className="text-[11px] leading-tight text-stone-600">
+                      {user.position}
+                      {user.villageName ? ` · ${user.villageName}` : ""}
+                    </p>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setProfileOpen(true)}
+                    title="Chỉnh sửa hồ sơ, avatar & mật khẩu"
+                    aria-label="Chỉnh sửa hồ sơ cá nhân"
+                    className="flex min-h-[44px] items-center gap-2 rounded-lg border border-transparent px-1.5 py-1 text-left transition-colors hover:border-stone-200 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-[38px]"
+                  >
+                    <div className="hidden text-right sm:block">
+                      <p className="text-xs font-bold leading-tight text-stone-900">
+                        {user.name}
+                      </p>
+                      <p className="text-[11px] leading-tight text-stone-600">
+                        {user.position}
+                        {user.villageName ? ` · ${user.villageName}` : ""}
+                      </p>
+                    </div>
+                    {user.avatarUrl ? (
+                      <Image
+                        src={user.avatarUrl}
+                        alt={user.name}
+                        width={32}
+                        height={32}
+                        unoptimized
+                        className="h-8 w-8 shrink-0 rounded-full border border-stone-200 object-cover"
+                      />
+                    ) : (
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-white">
+                        {user.name.trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() ?? "C"}
+                      </span>
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -359,6 +396,16 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
       {/* Quick AI Chatbot (only when authenticated) */}
       {user ? <QuickAiChatbot user={user} /> : null}
+
+      {/* Self-service Profile Settings Modal */}
+      {user && !isGuest ? (
+        <ProfileSettingsModal
+          open={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          user={user}
+          onUpdated={(updated) => setUser(updated)}
+        />
+      ) : null}
     </div>
   );
 }

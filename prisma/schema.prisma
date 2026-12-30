@@ -73,6 +73,7 @@ model User {
   villageCode        String?
   villageName        String?
   phone              String?
+  avatarUrl          String?
   weeklyHoursQuota   Float        @default(40)
   sortOrder          Int          @default(100)
   keycloakId         String?      @unique
