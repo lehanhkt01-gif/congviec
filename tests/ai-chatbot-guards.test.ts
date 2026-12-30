@@ -12,6 +12,7 @@ const mockTaskFindMany = vi.fn();
 const mockTaskCreate = vi.fn();
 const mockTaskUpdate = vi.fn();
 const mockCatalogFindMany = vi.fn();
+const mockCatalogFindFirst = vi.fn();
 const mockSystemSettingFindUnique = vi.fn();
 const mockAuditCreate = vi.fn();
 const mockAiChatLogCreate = vi.fn();
@@ -30,6 +31,7 @@ vi.mock("@/lib/auth", () => ({
     },
     taskCatalog: {
       findMany: (...args: unknown[]) => mockCatalogFindMany(...args),
+      findFirst: (...args: unknown[]) => mockCatalogFindFirst(...args),
     },
     systemSetting: {
       findUnique: (...args: unknown[]) => mockSystemSettingFindUnique(...args),
@@ -111,6 +113,7 @@ describe("AI Chatbot Guards — RBAC, Time Guard, Human-in-the-loop & Env Securi
         estimatedMinutes: 120,
       },
     ]);
+    mockCatalogFindFirst.mockResolvedValue(null);
     mockUserFindMany.mockResolvedValue([]);
     mockTaskFindMany.mockResolvedValue([]);
     mockAiChatLogCreate.mockResolvedValue({ id: "log-1" });
@@ -125,6 +128,7 @@ describe("AI Chatbot Guards — RBAC, Time Guard, Human-in-the-loop & Env Securi
           update: mockTaskUpdate,
         },
         auditLog: { create: mockAuditCreate },
+        aiChatLog: { create: mockAiChatLogCreate },
       })
     );
   });
