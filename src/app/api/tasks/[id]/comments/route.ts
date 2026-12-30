@@ -176,9 +176,27 @@ export async function POST(req: NextRequest, context: RouteContext) {
         });
       }
 
-      const relatedRecipientIds = Array.from(
-        new Set([task.creatorId, task.assigneeId])
-      ).filter((uid) => uid !== user.id && !mentionSet.has(uid));
+      const [prevCommenters, prevReactors] = await Promise.all([
+        tx.taskComment.findMany({
+          where: { taskId: task.id, deletedAt: null },
+          select: { authorId: true },
+        }),
+        tx.taskReaction.findMany({
+          where: { taskId: task.id, emoji: "HEART" },
+          select: { userId: true },
+        }),
+      ]);
+
+      const followerIds = new Set<string>([
+        task.creatorId,
+        task.assigneeId,
+        ...prevCommenters.map((c) => c.authorId),
+        ...prevReactors.map((r) => r.userId),
+      ]);
+
+      const relatedRecipientIds = Array.from(followerIds).filter(
+        (uid) => uid !== user.id && !mentionSet.has(uid)
+      );
 
       if (relatedRecipientIds.length > 0) {
         await tx.notification.createMany({

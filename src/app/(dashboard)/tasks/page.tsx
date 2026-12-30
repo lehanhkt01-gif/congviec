@@ -69,6 +69,27 @@ export default function TasksPage() {
   const [deletingTask, setDeletingTask] = useState<TaskItem | null>(null);
   const [submittingTask, setSubmittingTask] = useState<TaskItem | null>(null);
   const [reviewingTask, setReviewingTask] = useState<TaskItem | null>(null);
+  const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get("taskId");
+    if (target) setFocusedTaskId(target);
+
+    const onFocusEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ taskId?: string }>).detail;
+      if (detail?.taskId) setFocusedTaskId(detail.taskId);
+    };
+    window.addEventListener("easup:focus-task", onFocusEvent);
+    return () => window.removeEventListener("easup:focus-task", onFocusEvent);
+  }, []);
+
+  useEffect(() => {
+    if (!focusedTaskId || loading) return;
+    const el = document.getElementById(`task-${focusedTaskId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [focusedTaskId, loading, tasks.length]);
 
   useEffect(() => {
     try {
@@ -375,7 +396,12 @@ export default function TasksPage() {
             return (
               <article
                 key={task.id}
-                className="rounded-xl border border-stone-200 bg-surface-card p-3.5 transition-colors hover:border-stone-300 sm:p-4"
+                id={`task-${task.id}`}
+                className={`rounded-xl border bg-surface-card p-3.5 transition-all sm:p-4 ${
+                  focusedTaskId === task.id
+                    ? "border-accent ring-2 ring-accent/30"
+                    : "border-stone-200 hover:border-stone-300"
+                }`}
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 flex-1 space-y-1">
@@ -572,6 +598,7 @@ export default function TasksPage() {
                       .commentCount ?? 0
                   }
                   isGuest={isGuest}
+                  defaultOpen={focusedTaskId === task.id}
                 />
               </article>
             );

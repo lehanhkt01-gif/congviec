@@ -19,11 +19,12 @@ const {
   mockTaskFindMany,
   mockTaskCreate,
   mockTaskUpdate,
+  mockCommentFindMany,
   mockCommentCreate,
   mockReactionFindUnique,
+  mockReactionFindMany,
   mockReactionCreate,
   mockReactionDelete,
-  mockReactionCount,
   mockNotificationCreate,
   mockNotificationCreateMany,
   mockSystemSettingFindUnique,
@@ -44,6 +45,7 @@ const {
   const mCommentFindMany = vi.fn();
   const mCommentCreate = vi.fn();
   const mReactionFindUnique = vi.fn();
+  const mReactionFindMany = vi.fn();
   const mReactionCreate = vi.fn();
   const mReactionDelete = vi.fn();
   const mReactionCount = vi.fn();
@@ -73,6 +75,7 @@ const {
     },
     taskReaction: {
       findUnique: (...args: unknown[]) => mReactionFindUnique(...args),
+      findMany: (...args: unknown[]) => mReactionFindMany(...args),
       create: (...args: unknown[]) => mReactionCreate(...args),
       delete: (...args: unknown[]) => mReactionDelete(...args),
       count: (...args: unknown[]) => mReactionCount(...args),
@@ -107,6 +110,7 @@ const {
     mockCommentFindMany: mCommentFindMany,
     mockCommentCreate: mCommentCreate,
     mockReactionFindUnique: mReactionFindUnique,
+    mockReactionFindMany: mReactionFindMany,
     mockReactionCreate: mReactionCreate,
     mockReactionDelete: mReactionDelete,
     mockReactionCount: mReactionCount,
@@ -763,6 +767,9 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
         createdAt: new Date(),
       });
 
+      mockCommentFindMany.mockResolvedValue([]);
+      mockReactionFindMany.mockResolvedValue([]);
+
       const res = await postCommentHandler(
         new NextRequest("http://localhost/api/tasks/gr-t1-nd/comments", {
           method: "POST",
@@ -814,7 +821,15 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
       // Chưa thả tim -> liked: true, count: 1
       mockReactionFindUnique.mockResolvedValueOnce(null);
       mockReactionCreate.mockResolvedValueOnce({ id: "react-1" });
-      mockReactionCount.mockResolvedValueOnce(1);
+      mockReactionFindMany.mockResolvedValueOnce([
+        {
+          user: {
+            id: repThon1NongDan.id,
+            name: repThon1NongDan.name,
+            position: repThon1NongDan.position,
+          },
+        },
+      ]);
 
       const resLike = await toggleReactionHandler(
         new NextRequest("http://localhost/api/tasks/gr-t1-nd/reactions", {
@@ -823,12 +838,22 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
         makeCtx("gr-t1-nd")
       );
       expect(resLike.status).toBe(200);
-      expect(await resLike.json()).toEqual({ liked: true, count: 1 });
+      expect(await resLike.json()).toEqual({
+        liked: true,
+        count: 1,
+        users: [
+          {
+            id: repThon1NongDan.id,
+            name: repThon1NongDan.name,
+            position: repThon1NongDan.position,
+          },
+        ],
+      });
 
       // Đã thả tim -> liked: false, count: 0
       mockReactionFindUnique.mockResolvedValueOnce({ id: "react-1" });
       mockReactionDelete.mockResolvedValueOnce({ id: "react-1" });
-      mockReactionCount.mockResolvedValueOnce(0);
+      mockReactionFindMany.mockResolvedValueOnce([]);
 
       const resUnlike = await toggleReactionHandler(
         new NextRequest("http://localhost/api/tasks/gr-t1-nd/reactions", {
@@ -837,7 +862,11 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
         makeCtx("gr-t1-nd")
       );
       expect(resUnlike.status).toBe(200);
-      expect(await resUnlike.json()).toEqual({ liked: false, count: 0 });
+      expect(await resUnlike.json()).toEqual({
+        liked: false,
+        count: 0,
+        users: [],
+      });
     });
 
     it("POST /api/tasks tạo việc mới giao cho cán bộ khác sinh Notification(NEW_TASK)", async () => {

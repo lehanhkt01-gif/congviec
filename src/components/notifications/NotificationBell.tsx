@@ -179,6 +179,11 @@ export function NotificationBell() {
     setOpen(false);
     const targetUrl = item.linkUrl && item.linkUrl.startsWith("/") ? item.linkUrl : "/tasks";
     router.push(targetUrl);
+    if (item.taskId && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("easup:focus-task", { detail: { taskId: item.taskId } })
+      );
+    }
   }
 
   async function handleMarkAllRead() {

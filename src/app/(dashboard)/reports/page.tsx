@@ -365,11 +365,6 @@ export default function ReportsPage() {
                       </p>
                     </div>
                   </div>
-                  <ul className="mt-3 space-y-1 text-xs text-stone-600">
-                    <li>- Định dạng đen trắng, phông Times New Roman 13pt</li>
-                    <li>- Quốc hiệu &amp; địa danh XÃ EA SÚP xuống dòng riêng</li>
-                    <li>- Gạch đầu dòng chuẩn dấu (-) và (+)</li>
-                  </ul>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-stone-100">
