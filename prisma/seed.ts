@@ -1,5 +1,6 @@
 import {
   AccountLayer,
+  ChatRoomCode,
   Complexity,
   GrassrootsReportStatus,
   HourType,
@@ -1268,8 +1269,123 @@ async function main() {
     });
   }
 
+  // 7. Seed idempotent sample GroupChatMessage & GroupChatReadState for both rooms
+  const staffTuanId = userMap.get("quachtuandctdv@gmail.com")!;
+  const staffCuongId = userMap.get("cuong0989249086@gmail.com")!;
+
+  const existingChatCount = await prisma.groupChatMessage.count();
+  if (existingChatCount === 0) {
+    const agencyRoot = await prisma.groupChatMessage.create({
+      data: {
+        roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+        senderId: execId,
+        content:
+          "Đề nghị các đồng chí trong Ban Thường trực và chuyên viên cơ quan rà soát tiến độ nhiệm vụ tuần, chuẩn bị tài liệu họp giao ban đầu tuần đúng 08h00.",
+        mentionedUserIds: [],
+        createdAt: vnMidnight(-1, 8, 30),
+      },
+    });
+
+    await prisma.groupChatMessage.create({
+      data: {
+        roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+        senderId: deputyNdId,
+        content:
+          "Khối Hội Nông dân đã tổng hợp xong danh sách rà soát 20 thôn, buôn. Nhờ @Lê Xuân Cường đối chiếu lại biểu mẫu trước 15h00 chiều nay.",
+        mentionedUserIds: [staffCuongId],
+        replyToId: agencyRoot.id,
+        createdAt: vnMidnight(-1, 9, 10),
+      },
+    });
+
+    const agencyLast = await prisma.groupChatMessage.create({
+      data: {
+        roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+        senderId: staffTuanId,
+        content:
+          "Dạ em đã chuẩn bị xong dự thảo báo cáo tuần và tài liệu họp giao ban cơ quan ạ.",
+        mentionedUserIds: [],
+        replyToId: agencyRoot.id,
+        createdAt: vnMidnight(0, 8, 15),
+      },
+    });
+
+    const grassrootsRoot = await prisma.groupChatMessage.create({
+      data: {
+        roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+        senderId: execId,
+        content:
+          "Thông báo tới Ban Công tác Mặt trận và các chi hội đoàn thể 20 thôn, buôn: Đề nghị các thôn, buôn cập nhật kết quả ra quân vệ sinh môi trường và nắm tình hình Nhân dân định kỳ lên hệ thống.",
+        mentionedUserIds: [],
+        createdAt: vnMidnight(-1, 8, 45),
+      },
+    });
+
+    const grassrootsSecond = await prisma.groupChatMessage.create({
+      data: {
+        roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+        senderId: repCtmtThon1,
+        content:
+          "Báo cáo Thường trực Mặt trận xã, Thôn 1 đã huy động 45 hộ dân ra quân phát quang đường nội thôn. Nhờ @Trần Văn Bình gửi bổ sung danh sách hộ hội viên Nông dân đăng ký mô hình sản xuất.",
+        mentionedUserIds: [repNdThon1],
+        replyToId: grassrootsRoot.id,
+        createdAt: vnMidnight(-1, 14, 20),
+      },
+    });
+
+    await prisma.groupChatMessage.create({
+      data: {
+        roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+        senderId: repCtmtBuonA,
+        content:
+          "Ban Công tác Mặt trận Buôn A đã tổ chức họp dân bình xét và đang hoàn thiện biên bản gửi Mặt trận xã.",
+        mentionedUserIds: [],
+        replyToId: grassrootsRoot.id,
+        createdAt: vnMidnight(0, 9, 5),
+      },
+    });
+
+    await prisma.groupChatReadState.upsert({
+      where: {
+        roomCode_userId: {
+          roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+          userId: execId,
+        },
+      },
+      update: {
+        lastReadAt: vnMidnight(0, 8, 20),
+        lastReadMessageId: agencyLast.id,
+      },
+      create: {
+        roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+        userId: execId,
+        lastReadAt: vnMidnight(0, 8, 20),
+        lastReadMessageId: agencyLast.id,
+      },
+    });
+
+    await prisma.groupChatReadState.upsert({
+      where: {
+        roomCode_userId: {
+          roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+          userId: execId,
+        },
+      },
+      update: {
+        lastReadAt: vnMidnight(-1, 15, 0),
+        lastReadMessageId: grassrootsSecond.id,
+      },
+      create: {
+        roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+        userId: execId,
+        lastReadAt: vnMidnight(-1, 15, 0),
+        lastReadMessageId: grassrootsSecond.id,
+      },
+    });
+  }
+
   console.log(
-    `Seeded ${usersSeed.length} agency users + ${villageRepSeed.length} village reps (${userMap.size} mapped), ${catalogSeed.length} VTVL catalog items (${catalogMap.size} mapped), and ${grassrootsTasksSeed.length} grassroots reports.`
+    `Seeded ${usersSeed.length} agency users + ${villageRepSeed.length} village reps (${userMap.size} mapped), ${catalogSeed.length} VTVL catalog items (${catalogMap.size} mapped), ${grassrootsTasksSeed.length} grassroots reports, and group chat rooms.`
   );
 }
 

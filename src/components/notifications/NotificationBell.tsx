@@ -9,6 +9,7 @@ import {
   CheckCheck,
   ClipboardPlus,
   FileCheck2,
+  MessageCircle,
   MessageSquare,
   RefreshCw,
   Send,
@@ -21,7 +22,8 @@ export type NotificationType =
   | "NEW_TASK"
   | "GRASSROOTS_REPORT"
   | "TASK_COMMENT"
-  | "REPORT_STATUS";
+  | "REPORT_STATUS"
+  | "CHAT_MENTION";
 
 export interface NotificationItem {
   id: string;
@@ -52,6 +54,12 @@ function getTypeMeta(type: NotificationType): {
         icon: <AtSign className="h-3.5 w-3.5 text-accent" />,
         badgeClass: "bg-accent-soft text-accent border-accent/20",
       };
+    case "CHAT_MENTION":
+      return {
+        label: "Nhắc tên nhóm chat",
+        icon: <MessageCircle className="h-3.5 w-3.5 text-accent" />,
+        badgeClass: "bg-accent-soft text-accent border-accent/20",
+      };
     case "NEW_TASK":
       return {
         label: "Việc mới",
@@ -77,6 +85,20 @@ function getTypeMeta(type: NotificationType): {
         icon: <MessageSquare className="h-3.5 w-3.5 text-stone-700" />,
         badgeClass: "bg-stone-100 text-stone-700 border-stone-200",
       };
+  }
+}
+
+function parseChatLink(
+  linkUrl: string | null | undefined
+): { roomCode: string; msgId: string | null } | null {
+  if (!linkUrl || !linkUrl.includes("openChat=")) return null;
+  try {
+    const url = new URL(linkUrl, "http://localhost");
+    const roomCode = url.searchParams.get("openChat");
+    if (!roomCode) return null;
+    return { roomCode, msgId: url.searchParams.get("msgId") };
+  } catch {
+    return null;
   }
 }
 
@@ -177,6 +199,19 @@ export function NotificationBell() {
       }).catch(() => {});
     }
     setOpen(false);
+
+    const chatTarget = parseChatLink(item.linkUrl);
+    if (item.type === "CHAT_MENTION" || chatTarget) {
+      if (chatTarget && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("easup:open-chat", {
+            detail: { roomCode: chatTarget.roomCode, msgId: chatTarget.msgId },
+          })
+        );
+        return;
+      }
+    }
+
     const targetUrl = item.linkUrl && item.linkUrl.startsWith("/") ? item.linkUrl : "/tasks";
     router.push(targetUrl);
     if (item.taskId && typeof window !== "undefined") {

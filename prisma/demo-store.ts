@@ -1,5 +1,6 @@
 import {
   AccountLayer,
+  ChatRoomCode,
   Complexity,
   GrassrootsReportStatus,
   HourType,
@@ -35,6 +36,7 @@ type DemoUser = {
   villageCode: string | null;
   villageName: string | null;
   phone: string | null;
+  avatarUrl: string | null;
   sortOrder: number;
   weeklyHoursQuota: number;
   keycloakId: string | null;
@@ -50,12 +52,12 @@ type DemoUser = {
 const rawDemoUsers: Array<
   Omit<
     DemoUser,
-    "accountLayer" | "villageCode" | "villageName" | "phone" | "sortOrder"
+    "accountLayer" | "villageCode" | "villageName" | "phone" | "avatarUrl" | "sortOrder"
   > &
     Partial<
       Pick<
         DemoUser,
-        "accountLayer" | "villageCode" | "villageName" | "phone" | "sortOrder"
+        "accountLayer" | "villageCode" | "villageName" | "phone" | "avatarUrl" | "sortOrder"
       >
     >
 > = [
@@ -520,6 +522,7 @@ const demoUsers: DemoUser[] = rawDemoUsers.map((u, idx) => ({
   villageCode: u.villageCode ?? null,
   villageName: u.villageName ?? null,
   phone: u.phone ?? null,
+  avatarUrl: u.avatarUrl ?? null,
   sortOrder: u.sortOrder ?? 100 + idx,
 }));
 
@@ -1255,6 +1258,114 @@ type DemoAiChatLog = {
 
 const demoAiChatLogs: DemoAiChatLog[] = [];
 
+type DemoGroupChatMessage = {
+  id: string;
+  roomCode: ChatRoomCode;
+  senderId: string;
+  content: string;
+  mentionedUserIds: string[];
+  replyToId: string | null;
+  createdAt: Date;
+  deletedAt: Date | null;
+};
+
+const demoGroupChatMessages: DemoGroupChatMessage[] = [
+  {
+    id: "gchat-agency-1",
+    roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+    senderId: "user-exec-1",
+    content:
+      "Đề nghị các đồng chí trong Ban Thường trực và chuyên viên cơ quan rà soát tiến độ nhiệm vụ tuần, chuẩn bị tài liệu họp giao ban đầu tuần đúng 08h00.",
+    mentionedUserIds: [],
+    replyToId: null,
+    createdAt: vnDateAt(-1, 8, 30),
+    deletedAt: null,
+  },
+  {
+    id: "gchat-agency-2",
+    roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+    senderId: "user-dep-1",
+    content:
+      "Khối Hội Nông dân đã tổng hợp xong danh sách rà soát 20 thôn, buôn. Nhờ @Lê Xuân Cường đối chiếu lại biểu mẫu trước 15h00 chiều nay.",
+    mentionedUserIds: ["user-staff-4"],
+    replyToId: "gchat-agency-1",
+    createdAt: vnDateAt(-1, 9, 10),
+    deletedAt: null,
+  },
+  {
+    id: "gchat-agency-3",
+    roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+    senderId: "user-staff-1",
+    content:
+      "Dạ em đã chuẩn bị xong dự thảo báo cáo tuần và tài liệu họp giao ban cơ quan ạ.",
+    mentionedUserIds: [],
+    replyToId: "gchat-agency-1",
+    createdAt: vnDateAt(0, 8, 15),
+    deletedAt: null,
+  },
+  {
+    id: "gchat-grassroots-1",
+    roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+    senderId: "user-exec-1",
+    content:
+      "Thông báo tới Ban Công tác Mặt trận và các chi hội đoàn thể 20 thôn, buôn: Đề nghị các thôn, buôn cập nhật kết quả ra quân vệ sinh môi trường và nắm tình hình Nhân dân định kỳ lên hệ thống.",
+    mentionedUserIds: [],
+    replyToId: null,
+    createdAt: vnDateAt(-1, 8, 45),
+    deletedAt: null,
+  },
+  {
+    id: "gchat-grassroots-2",
+    roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+    senderId: "user-vrep-1",
+    content:
+      "Báo cáo Thường trực Mặt trận xã, Thôn 1 đã huy động 45 hộ dân ra quân phát quang đường nội thôn. Nhờ @Trần Văn Bình gửi bổ sung danh sách hộ hội viên Nông dân đăng ký mô hình sản xuất.",
+    mentionedUserIds: ["user-vrep-2"],
+    replyToId: "gchat-grassroots-1",
+    createdAt: vnDateAt(-1, 14, 20),
+    deletedAt: null,
+  },
+  {
+    id: "gchat-grassroots-3",
+    roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+    senderId: "user-vrep-8",
+    content:
+      "Ban Công tác Mặt trận Buôn A đã tổ chức họp dân bình xét và đang hoàn thiện biên bản gửi Mặt trận xã.",
+    mentionedUserIds: [],
+    replyToId: "gchat-grassroots-1",
+    createdAt: vnDateAt(0, 9, 5),
+    deletedAt: null,
+  },
+];
+
+type DemoGroupChatReadState = {
+  id: string;
+  roomCode: ChatRoomCode;
+  userId: string;
+  lastReadAt: Date;
+  lastReadMessageId: string | null;
+  updatedAt: Date;
+};
+
+const demoGroupChatReadStates: DemoGroupChatReadState[] = [
+  {
+    id: "gchat-read-exec-agency",
+    roomCode: ChatRoomCode.COMMUNE_AGENCY_GROUP,
+    userId: "user-exec-1",
+    lastReadAt: vnDateAt(0, 8, 20),
+    lastReadMessageId: "gchat-agency-3",
+    updatedAt: vnDateAt(0, 8, 20),
+  },
+  {
+    id: "gchat-read-exec-grassroots",
+    roomCode: ChatRoomCode.GRASSROOTS_ALL_GROUP,
+    userId: "user-exec-1",
+    lastReadAt: vnDateAt(-1, 15, 0),
+    lastReadMessageId: "gchat-grassroots-2",
+    updatedAt: vnDateAt(-1, 15, 0),
+  },
+];
+
 const demoSettings = [
   {
     key: "LOCK_WINDOW_MODE",
@@ -1399,6 +1510,123 @@ function pickSelect<T extends Record<string, unknown>>(obj: T, select?: Record<s
   return out;
 }
 
+function hydrateChatUser(userId: string, relationOpt?: unknown) {
+  const u = demoUsers.find((x) => x.id === userId) ?? null;
+  if (!u) return null;
+  if (
+    relationOpt &&
+    typeof relationOpt === "object" &&
+    "select" in (relationOpt as Record<string, unknown>)
+  ) {
+    return pickSelect(
+      { ...u } as unknown as Record<string, unknown>,
+      (relationOpt as { select?: Record<string, boolean> }).select
+    );
+  }
+  return {
+    id: u.id,
+    name: u.name,
+    position: u.position,
+    role: u.role,
+    orgCode: u.orgCode,
+    accountLayer: u.accountLayer,
+    villageCode: u.villageCode,
+    villageName: u.villageName,
+    avatarUrl: u.avatarUrl,
+  };
+}
+
+function hydrateGroupChatMessage(
+  msg: DemoGroupChatMessage,
+  options?: {
+    include?: Record<string, unknown>;
+    select?: Record<string, unknown>;
+  }
+): Record<string, unknown> {
+  const include = options?.include;
+  const select = options?.select;
+
+  const base: Record<string, unknown> = {
+    ...msg,
+    mentionedUserIds: Array.isArray(msg.mentionedUserIds)
+      ? [...msg.mentionedUserIds]
+      : [],
+  };
+
+  const senderOpt = include?.sender ?? select?.sender;
+  if (senderOpt) {
+    base.sender = hydrateChatUser(msg.senderId, senderOpt);
+  }
+
+  const replyToOpt = include?.replyTo ?? select?.replyTo;
+  if (replyToOpt) {
+    const parent = msg.replyToId
+      ? demoGroupChatMessages.find((m) => m.id === msg.replyToId) ?? null
+      : null;
+    if (!parent) {
+      base.replyTo = null;
+    } else if (typeof replyToOpt === "object" && replyToOpt !== null) {
+      const optObj = replyToOpt as {
+        include?: Record<string, unknown>;
+        select?: Record<string, unknown>;
+      };
+      base.replyTo = hydrateGroupChatMessage(parent, {
+        include: optObj.include,
+        select: optObj.select,
+      });
+    } else {
+      base.replyTo = { ...parent };
+    }
+  }
+
+  if (include?.replies || select?.replies) {
+    base.replies = demoGroupChatMessages
+      .filter((m) => m.replyToId === msg.id)
+      .map((m) => ({ ...m }));
+  }
+
+  if (select) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(select)) {
+      if (v) {
+        out[k] = base[k];
+      }
+    }
+    return out;
+  }
+
+  return base;
+}
+
+function sortRecordsByOrderBy<T extends Record<string, unknown>>(
+  rows: T[],
+  orderBy?: Record<string, "asc" | "desc"> | Array<Record<string, "asc" | "desc">>
+): T[] {
+  if (!orderBy) return rows;
+  const specs = Array.isArray(orderBy) ? orderBy : [orderBy];
+  return [...rows].sort((a, b) => {
+    for (const spec of specs) {
+      for (const [field, dir] of Object.entries(spec)) {
+        if (!dir) continue;
+        const va = a[field];
+        const vb = b[field];
+        let cmp = 0;
+        if (va instanceof Date && vb instanceof Date) {
+          cmp = va.getTime() - vb.getTime();
+        } else if (typeof va === "number" && typeof vb === "number") {
+          cmp = va - vb;
+        } else if (typeof va === "string" && typeof vb === "string") {
+          cmp = va.localeCompare(vb, "vi");
+        }
+        if (cmp !== 0) {
+          return dir === "desc" ? -cmp : cmp;
+        }
+      }
+    }
+    return 0;
+  });
+}
+
 export function createDemoPrismaClient() {
   const client = {
     $queryRaw: async () => [{ "?column?": 1 }],
@@ -1412,10 +1640,30 @@ export function createDemoPrismaClient() {
         const found = demoUsers.find((u) => matchWhere(u as unknown as Record<string, unknown>, where)) ?? null;
         return found ? pickSelect({ ...found }, select) : null;
       },
-      findMany: async ({ where, select }: { where?: Record<string, unknown>; select?: Record<string, boolean> } = {}) => {
-        return demoUsers
-          .filter((u) => matchWhere(u as unknown as Record<string, unknown>, where))
-          .map((u) => pickSelect({ ...u }, select));
+      findMany: async ({
+        where,
+        select,
+        orderBy,
+        take,
+      }: {
+        where?: Record<string, unknown>;
+        select?: Record<string, boolean>;
+        orderBy?: Record<string, "asc" | "desc"> | Array<Record<string, "asc" | "desc">>;
+        take?: number;
+      } = {}) => {
+        let rows = demoUsers.filter((u) =>
+          matchWhere(u as unknown as Record<string, unknown>, where)
+        );
+        if (orderBy) {
+          rows = sortRecordsByOrderBy(
+            rows as unknown as Array<Record<string, unknown>>,
+            orderBy
+          ) as unknown as DemoUser[];
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((u) => pickSelect({ ...u }, select));
       },
       create: async ({ data, select }: { data: Partial<DemoUser>; select?: Record<string, boolean> }) => {
         const now = new Date();
@@ -1431,6 +1679,7 @@ export function createDemoPrismaClient() {
           villageCode: data.villageCode ?? null,
           villageName: data.villageName ?? null,
           phone: data.phone ?? null,
+          avatarUrl: data.avatarUrl ?? null,
           sortOrder: data.sortOrder ?? 100,
           weeklyHoursQuota: data.weeklyHoursQuota ?? 40,
           keycloakId: data.keycloakId ?? null,
@@ -2033,6 +2282,305 @@ export function createDemoPrismaClient() {
         return demoNotifications.filter((n) =>
           matchWhere(n as unknown as Record<string, unknown>, where)
         ).length;
+      },
+    },
+    groupChatMessage: {
+      findMany: async ({
+        where,
+        include,
+        select,
+        orderBy,
+        take,
+        skip,
+        cursor,
+      }: {
+        where?: Record<string, unknown>;
+        include?: Record<string, unknown>;
+        select?: Record<string, unknown>;
+        orderBy?: Record<string, "asc" | "desc"> | Array<Record<string, "asc" | "desc">>;
+        take?: number;
+        skip?: number;
+        cursor?: { id: string };
+      } = {}) => {
+        let rows = demoGroupChatMessages.filter((m) =>
+          matchWhere(m as unknown as Record<string, unknown>, where)
+        );
+        rows = sortRecordsByOrderBy(
+          rows as unknown as Array<Record<string, unknown>>,
+          orderBy ?? { createdAt: "asc" }
+        ) as unknown as DemoGroupChatMessage[];
+
+        if (cursor?.id) {
+          const cursorIdx = rows.findIndex((m) => m.id === cursor.id);
+          if (cursorIdx !== -1) {
+            if (typeof take === "number" && take < 0) {
+              const endIdx = Math.max(0, cursorIdx + 1 - (skip ?? 0));
+              const startIdx = Math.max(0, endIdx + take);
+              rows = rows.slice(startIdx, endIdx);
+              return rows.map((m) =>
+                hydrateGroupChatMessage(m, { include, select })
+              );
+            }
+            rows = rows.slice(cursorIdx);
+          }
+        }
+
+        if (typeof skip === "number" && skip > 0) {
+          rows = rows.slice(skip);
+        }
+        if (typeof take === "number") {
+          rows = take >= 0 ? rows.slice(0, take) : rows.slice(take);
+        }
+
+        return rows.map((m) => hydrateGroupChatMessage(m, { include, select }));
+      },
+      findUnique: async ({
+        where,
+        include,
+        select,
+      }: {
+        where: { id: string };
+        include?: Record<string, unknown>;
+        select?: Record<string, unknown>;
+      }) => {
+        const found =
+          demoGroupChatMessages.find((m) => m.id === where.id) ?? null;
+        return found
+          ? hydrateGroupChatMessage(found, { include, select })
+          : null;
+      },
+      findFirst: async ({
+        where,
+        include,
+        select,
+        orderBy,
+      }: {
+        where?: Record<string, unknown>;
+        include?: Record<string, unknown>;
+        select?: Record<string, unknown>;
+        orderBy?: Record<string, "asc" | "desc"> | Array<Record<string, "asc" | "desc">>;
+      } = {}) => {
+        let rows = demoGroupChatMessages.filter((m) =>
+          matchWhere(m as unknown as Record<string, unknown>, where)
+        );
+        if (orderBy) {
+          rows = sortRecordsByOrderBy(
+            rows as unknown as Array<Record<string, unknown>>,
+            orderBy
+          ) as unknown as DemoGroupChatMessage[];
+        }
+        const first = rows[0] ?? null;
+        return first
+          ? hydrateGroupChatMessage(first, { include, select })
+          : null;
+      },
+      create: async ({
+        data,
+        include,
+        select,
+      }: {
+        data: {
+          id?: string;
+          roomCode: ChatRoomCode;
+          senderId: string;
+          content: string;
+          mentionedUserIds?: unknown;
+          replyToId?: string | null;
+          createdAt?: Date;
+          deletedAt?: Date | null;
+        };
+        include?: Record<string, unknown>;
+        select?: Record<string, unknown>;
+      }) => {
+        const created: DemoGroupChatMessage = {
+          id:
+            data.id ??
+            `gchat-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          roomCode: data.roomCode,
+          senderId: data.senderId,
+          content: data.content,
+          mentionedUserIds: Array.isArray(data.mentionedUserIds)
+            ? data.mentionedUserIds.filter(
+                (v): v is string => typeof v === "string"
+              )
+            : [],
+          replyToId: data.replyToId ?? null,
+          createdAt: data.createdAt ?? new Date(),
+          deletedAt: data.deletedAt ?? null,
+        };
+        demoGroupChatMessages.push(created);
+        return hydrateGroupChatMessage(created, { include, select });
+      },
+      update: async ({
+        where,
+        data,
+        include,
+        select,
+      }: {
+        where: { id: string };
+        data: Partial<DemoGroupChatMessage>;
+        include?: Record<string, unknown>;
+        select?: Record<string, unknown>;
+      }) => {
+        const idx = demoGroupChatMessages.findIndex((m) => m.id === where.id);
+        if (idx === -1) throw new Error("GroupChatMessage not found");
+        demoGroupChatMessages[idx] = {
+          ...demoGroupChatMessages[idx],
+          ...data,
+        };
+        return hydrateGroupChatMessage(demoGroupChatMessages[idx], {
+          include,
+          select,
+        });
+      },
+      count: async ({ where }: { where?: Record<string, unknown> } = {}) => {
+        return demoGroupChatMessages.filter((m) =>
+          matchWhere(m as unknown as Record<string, unknown>, where)
+        ).length;
+      },
+    },
+    groupChatReadState: {
+      findUnique: async ({
+        where,
+        select,
+      }: {
+        where: {
+          id?: string;
+          roomCode_userId?: { roomCode: ChatRoomCode; userId: string };
+        };
+        select?: Record<string, boolean>;
+      }) => {
+        const found =
+          demoGroupChatReadStates.find((rs) => {
+            if (where.id) return rs.id === where.id;
+            if (where.roomCode_userId) {
+              return (
+                rs.roomCode === where.roomCode_userId.roomCode &&
+                rs.userId === where.roomCode_userId.userId
+              );
+            }
+            return false;
+          }) ?? null;
+        return found ? pickSelect({ ...found }, select) : null;
+      },
+      findMany: async ({
+        where,
+        select,
+      }: {
+        where?: Record<string, unknown>;
+        select?: Record<string, boolean>;
+      } = {}) => {
+        return demoGroupChatReadStates
+          .filter((rs) =>
+            matchWhere(rs as unknown as Record<string, unknown>, where)
+          )
+          .map((rs) => pickSelect({ ...rs }, select));
+      },
+      create: async ({
+        data,
+        select,
+      }: {
+        data: {
+          id?: string;
+          roomCode: ChatRoomCode;
+          userId: string;
+          lastReadAt?: Date;
+          lastReadMessageId?: string | null;
+        };
+        select?: Record<string, boolean>;
+      }) => {
+        const now = new Date();
+        const created: DemoGroupChatReadState = {
+          id:
+            data.id ??
+            `gchat-read-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          roomCode: data.roomCode,
+          userId: data.userId,
+          lastReadAt: data.lastReadAt ?? now,
+          lastReadMessageId: data.lastReadMessageId ?? null,
+          updatedAt: now,
+        };
+        demoGroupChatReadStates.push(created);
+        return pickSelect({ ...created }, select);
+      },
+      update: async ({
+        where,
+        data,
+        select,
+      }: {
+        where: {
+          id?: string;
+          roomCode_userId?: { roomCode: ChatRoomCode; userId: string };
+        };
+        data: Partial<DemoGroupChatReadState>;
+        select?: Record<string, boolean>;
+      }) => {
+        const idx = demoGroupChatReadStates.findIndex((rs) => {
+          if (where.id) return rs.id === where.id;
+          if (where.roomCode_userId) {
+            return (
+              rs.roomCode === where.roomCode_userId.roomCode &&
+              rs.userId === where.roomCode_userId.userId
+            );
+          }
+          return false;
+        });
+        if (idx === -1) throw new Error("GroupChatReadState not found");
+        demoGroupChatReadStates[idx] = {
+          ...demoGroupChatReadStates[idx],
+          ...data,
+          updatedAt: new Date(),
+        };
+        return pickSelect({ ...demoGroupChatReadStates[idx] }, select);
+      },
+      upsert: async ({
+        where,
+        create,
+        update,
+        select,
+      }: {
+        where: {
+          id?: string;
+          roomCode_userId?: { roomCode: ChatRoomCode; userId: string };
+        };
+        create: {
+          roomCode: ChatRoomCode;
+          userId: string;
+          lastReadAt?: Date;
+          lastReadMessageId?: string | null;
+        };
+        update: Partial<DemoGroupChatReadState>;
+        select?: Record<string, boolean>;
+      }) => {
+        const idx = demoGroupChatReadStates.findIndex((rs) => {
+          if (where.id) return rs.id === where.id;
+          if (where.roomCode_userId) {
+            return (
+              rs.roomCode === where.roomCode_userId.roomCode &&
+              rs.userId === where.roomCode_userId.userId
+            );
+          }
+          return false;
+        });
+        const now = new Date();
+        if (idx !== -1) {
+          demoGroupChatReadStates[idx] = {
+            ...demoGroupChatReadStates[idx],
+            ...update,
+            updatedAt: now,
+          };
+          return pickSelect({ ...demoGroupChatReadStates[idx] }, select);
+        }
+        const created: DemoGroupChatReadState = {
+          id: `gchat-read-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          roomCode: create.roomCode,
+          userId: create.userId,
+          lastReadAt: create.lastReadAt ?? now,
+          lastReadMessageId: create.lastReadMessageId ?? null,
+          updatedAt: now,
+        };
+        demoGroupChatReadStates.push(created);
+        return pickSelect({ ...created }, select);
       },
     },
   };

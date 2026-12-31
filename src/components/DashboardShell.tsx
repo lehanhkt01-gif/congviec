@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { UserProfile } from "@/components/types";
 import { QuickAiChatbot } from "@/components/ai/QuickAiChatbot";
+import { FloatingChatDock } from "@/components/chat/FloatingChatDock";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ProfileSettingsModal } from "@/components/ProfileSettingsModal";
 
@@ -377,6 +378,9 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
       {/* Quick AI Chatbot (only when authenticated) */}
       {user ? <QuickAiChatbot user={user} /> : null}
+
+      {/* Floating group chat buttons (hidden for GUEST) */}
+      {user && !isGuest ? <FloatingChatDock user={user} /> : null}
 
       {/* Self-service Profile Settings Modal */}
       {user && !isGuest ? (

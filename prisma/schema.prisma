@@ -33,6 +33,12 @@ enum NotificationType {
   GRASSROOTS_REPORT
   TASK_COMMENT
   REPORT_STATUS
+  CHAT_MENTION
+}
+
+enum ChatRoomCode {
+  COMMUNE_AGENCY_GROUP
+  GRASSROOTS_ALL_GROUP
 }
 
 enum Complexity {
@@ -92,10 +98,12 @@ model User {
   uploadedEvidences     TaskEvidence[]
   taskComments          TaskComment[]
   taskReactions         TaskReaction[]
-  notificationsReceived Notification[] @relation("NotificationRecipient")
-  notificationsActed    Notification[] @relation("NotificationActor")
+  notificationsReceived Notification[]       @relation("NotificationRecipient")
+  notificationsActed    Notification[]       @relation("NotificationActor")
   auditLogs             AuditLog[]
   aiChatLogs            AiChatLog[]
+  groupChatMessages     GroupChatMessage[]   @relation("GroupChatSender")
+  groupChatReadStates   GroupChatReadState[] @relation("GroupChatReadStateUser")
 
   @@index([role, isActive])
   @@index([orgCode, deletedAt])
@@ -282,4 +290,34 @@ model Notification {
   actor     User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([recipientId, isRead, createdAt])
+}
+
+model GroupChatMessage {
+  id               String       @id @default(cuid())
+  roomCode         ChatRoomCode
+  senderId         String
+  content          String       @db.Text
+  mentionedUserIds Json         @default("[]")
+  replyToId        String?
+  createdAt        DateTime     @default(now())
+  deletedAt        DateTime?
+
+  sender  User               @relation("GroupChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo GroupChatMessage?  @relation("GroupChatReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies GroupChatMessage[] @relation("GroupChatReply")
+
+  @@index([roomCode, createdAt])
+}
+
+model GroupChatReadState {
+  id                String       @id @default(cuid())
+  roomCode          ChatRoomCode
+  userId            String
+  lastReadAt        DateTime     @default(now())
+  lastReadMessageId String?
+  updatedAt         DateTime     @updatedAt
+
+  user User @relation("GroupChatReadStateUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomCode, userId])
 }

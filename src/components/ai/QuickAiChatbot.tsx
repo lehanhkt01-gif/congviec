@@ -87,6 +87,26 @@ export function QuickAiChatbot({ user }: QuickAiChatbotProps) {
     (chip) => !(isGuest && chip.hideForGuest),
   );
 
+  // Zero-Overlap: announce AI panel open; close when another floating panel opens
+  useEffect(() => {
+    if (!isOpen) return;
+    window.dispatchEvent(
+      new CustomEvent("easup:floating-open", { detail: { panel: "AI" } })
+    );
+  }, [isOpen]);
+
+  useEffect(() => {
+    function handleFloatingOpen(evt: Event) {
+      const panel = (evt as CustomEvent<{ panel?: string }>).detail?.panel;
+      if (panel && panel !== "AI") {
+        setIsOpen(false);
+      }
+    }
+    window.addEventListener("easup:floating-open", handleFloatingOpen);
+    return () =>
+      window.removeEventListener("easup:floating-open", handleFloatingOpen);
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
