@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/auth";
 import { canManageGrassrootsUser } from "@/lib/auth/grassroots-guard";
 import { RbacError } from "@/lib/rbac";
+import { dispatchPushInBackground } from "@/lib/push/web-push";
 import { handleApiError } from "@/app/api/_lib/response";
 import { getClientIp, requireGuardUser } from "@/app/api/grassroots/_lib";
 
@@ -166,6 +167,18 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
 
       return result;
     });
+
+    if (task.creatorId !== actor.id) {
+      const statusText = STATUS_LABELS[grassrootsStatus];
+      dispatchPushInBackground([task.creatorId], {
+        title: `Báo cáo cơ sở: ${statusText}`,
+        body: reviewNote
+          ? `${actor.name} đã chuyển "${task.title}" sang trạng thái ${statusText}. Ghi chú: ${reviewNote}`
+          : `${actor.name} đã chuyển "${task.title}" sang trạng thái ${statusText}.`,
+        url: `/grassroots?taskId=${task.id}`,
+        tag: `report-status-${task.id}`,
+      });
+    }
 
     return NextResponse.json({ task: updated });
   } catch (error) {

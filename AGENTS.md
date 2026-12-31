@@ -28,6 +28,7 @@
    - Giao diện chuẩn Hallmark (anti-AI-slop, 01 màu Accent đỏ cờ `#B91C1C`, PWA Mobile-first, đầy đủ 8 trạng thái component).
 
 5. **Hạ tầng VPS:**
+   - **Thư mục dự án trên VPS:** `/var/www/Congviec` — lệnh cập nhật chuẩn: `cd /var/www/Congviec && git pull origin main && docker compose up -d --build`.
    - `docker-compose.yml` khóa cổng `127.0.0.1:3014:3000` (cấm viết `ports: - "3000"`).
    - Không mở cổng `5432` ra ngoài.
    - Nginx tuyệt đối không dùng `default_server`.
@@ -71,3 +72,15 @@
   - `node ./node_modules/typescript/bin/tsc --noEmit`: `exit code 0`.
   - `node ./node_modules/eslint/bin/eslint.js ... --max-warnings=0`: `exit code 0`.
   - `node ./node_modules/vitest/vitest.mjs run tests/public-grassroots-dashboard.test.ts --pool=forks --no-file-parallelism`: **1/1 file, 4/4 tests PASS**.
+
+---
+
+## Trạng thái bổ sung Thông báo đẩy Web Push (PWA + Service Worker + VAPID — 2026-12-31)
+
+- **Gói, Schema & PWA Service Worker:** Cài `web-push` & `@types/web-push`; thêm `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (server-only), `VAPID_SUBJECT` vào `.env.example`; tạo `scripts/generate-vapid-keys.mjs`; thêm model `PushSubscription` (`@@index([userId, isActive])`) vào `prisma/schema.prisma` & `prisma/demo-store.ts` (`prisma generate` exit code `0`); tạo `src/app/manifest.ts` (`/manifest.webmanifest`), bổ sung Apple Web App meta trong `src/app/layout.tsx`, và `public/sw.js` xử lý `push` (icon, rung, gom `tag`) + `notificationclick` (mở/focus đúng `data.url`).
+- **Backend Push Dispatcher, API & Hook tự động:** `src/lib/push/web-push.ts` (lazy VAPID config, không crash khi thiếu key, tự xóa subscription lỗi `404`/`410`, không lộ `VAPID_PRIVATE_KEY`), 03 route `GET /api/push/config`, `POST/DELETE /api/push/subscribe` (chặn `GUEST` `403`, chống IDOR trên `DELETE`), `POST /api/push/test` (trả `503` khi thiếu VAPID); gắn hook non-blocking `dispatchPushInBackground` tại `/api/tasks`, `/api/tasks/[id]/comments`, `/api/grassroots/tasks`, `/api/grassroots/tasks/[id]/review`, và `/api/chat/rooms/[roomCode]/messages` (`COMMUNE_AGENCY_GROUP` gom theo `tag: "chat-commune"`, `GRASSROOTS_ALL_GROUP` chỉ push khi bị `@nhắc tên`).
+- **UI & Logout Zero-Leak:** `src/components/notifications/PushNotificationToggle.tsx` gắn trong `NotificationBell.tsx` (công tắc 1 chạm `Bật thông báo đẩy điện thoại`, nút `Gửi thử thông báo`, hướng dẫn 3 bước cho iPhone Safari chưa Add to Home Screen, ẩn với `GUEST`), và `DashboardShell.tsx` gọi `DELETE /api/push/subscribe` + `sub.unsubscribe()` best-effort trước khi đăng xuất.
+- **Kiểm định (2026-12-31):**
+  - `node ./node_modules/vitest/vitest.mjs run tests/web-push-notifications.test.ts --pool=forks --no-file-parallelism`: **1/1 file, 5/5 tests PASS** (40ms, exit code `0`).
+  - `NEXT_TELEMETRY_DISABLED=1 npm run build`: **Compiled successfully in 15.0s**, vượt qua bước `Linting and checking validity of types`, **42/42 static pages**, xuất đủ `/api/push/config`, `/api/push/subscribe`, `/api/push/test`, `/manifest.webmanifest`, `.next/BUILD_ID` và `.next/standalone/server.js` (trên Windows sandbox tiến trình con không tự thoát sau khi in bảng route).
+  - Lưu ý: `node ./node_modules/typescript/bin/tsc --noEmit` độc lập bị treo trên Windows sandbox (cả có và không có `--incremental false`), tuy nhiên bước typecheck & lint bên trong `next build` đã chạy qua sạch sẽ không báo lỗi.

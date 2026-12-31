@@ -156,7 +156,36 @@ export function DashboardShell({ children }: DashboardShellProps) {
         },
       ].filter((item) => item.visible);
 
+  async function cleanupPushSubscription() {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    const cleanupTask = (async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        if (!sub) return;
+        await fetch("/api/push/subscribe", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      } catch {
+        // Best-effort cleanup; never block logout
+      }
+    })();
+
+    await Promise.race([
+      cleanupTask,
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 1500);
+      }),
+    ]);
+  }
+
   async function handleSignOut() {
+    await cleanupPushSubscription();
     await signOut({ callbackUrl: "/login" });
   }
 
@@ -252,7 +281,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               <div className="h-9 w-24 animate-pulse rounded-lg bg-stone-200" />
             ) : user ? (
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <NotificationBell />
+                <NotificationBell isGuest={isGuest} />
                 {isGuest ? (
                   <div className="hidden text-right sm:block">
                     <p className="text-xs font-bold leading-tight text-stone-900">

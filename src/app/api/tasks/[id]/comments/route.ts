@@ -3,6 +3,7 @@ import { AccountLayer, NotificationType, Role } from "@prisma/client";
 import { prisma } from "@/lib/auth";
 import { canViewTask, getMentionableUsers } from "@/lib/auth/grassroots-guard";
 import { RbacError } from "@/lib/rbac";
+import { dispatchPushInBackground } from "@/lib/push/web-push";
 import { handleApiError } from "@/app/api/_lib/response";
 import { requireGuardUser } from "@/app/api/grassroots/_lib";
 
@@ -137,7 +138,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
         ? `/grassroots?taskId=${task.id}`
         : `/tasks?taskId=${task.id}`;
 
-    const comment = await prisma.$transaction(async (tx) => {
+    const { comment, relatedRecipientIds } = await prisma.$transaction(async (tx) => {
       const created = await tx.taskComment.create({
         data: {
           taskId: task.id,
@@ -213,8 +214,26 @@ export async function POST(req: NextRequest, context: RouteContext) {
         });
       }
 
-      return created;
+      return { comment: created, relatedRecipientIds };
     });
+
+    if (validMentionIds.length > 0) {
+      dispatchPushInBackground(validMentionIds, {
+        title: "Bạn được nhắc tên trong trao đổi",
+        body: `${user.name} đã nhắc bạn trong "${task.title}": ${content.slice(0, 120)}`,
+        url: linkUrl,
+        tag: `task-mention-${task.id}`,
+      });
+    }
+
+    if (relatedRecipientIds.length > 0) {
+      dispatchPushInBackground(relatedRecipientIds, {
+        title: "Bình luận mới trên công việc",
+        body: `${user.name} đã bình luận trong "${task.title}": ${content.slice(0, 120)}`,
+        url: linkUrl,
+        tag: `task-comment-${task.id}`,
+      });
+    }
 
     return NextResponse.json({ comment }, { status: 201 });
   } catch (error) {

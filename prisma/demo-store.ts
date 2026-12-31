@@ -1366,6 +1366,20 @@ const demoGroupChatReadStates: DemoGroupChatReadState[] = [
   },
 ];
 
+export type DemoPushSubscription = {
+  id: string;
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string | null;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const demoPushSubscriptions: DemoPushSubscription[] = [];
+
 const demoSettings = [
   {
     key: "LOCK_WINDOW_MODE",
@@ -2581,6 +2595,216 @@ export function createDemoPrismaClient() {
         };
         demoGroupChatReadStates.push(created);
         return pickSelect({ ...created }, select);
+      },
+    },
+    pushSubscription: {
+      findUnique: async ({
+        where,
+        select,
+      }: {
+        where: { id?: string; endpoint?: string };
+        select?: Record<string, boolean>;
+      }) => {
+        const found =
+          demoPushSubscriptions.find((s) =>
+            where.id ? s.id === where.id : s.endpoint === where.endpoint
+          ) ?? null;
+        return found ? pickSelect({ ...found }, select) : null;
+      },
+      findFirst: async ({
+        where,
+        select,
+      }: {
+        where?: Record<string, unknown>;
+        select?: Record<string, boolean>;
+      } = {}) => {
+        const found =
+          demoPushSubscriptions.find((s) =>
+            matchWhere(s as unknown as Record<string, unknown>, where)
+          ) ?? null;
+        return found ? pickSelect({ ...found }, select) : null;
+      },
+      findMany: async ({
+        where,
+        select,
+        orderBy,
+        take,
+      }: {
+        where?: Record<string, unknown>;
+        select?: Record<string, boolean>;
+        orderBy?: Record<string, "asc" | "desc"> | Array<Record<string, "asc" | "desc">>;
+        take?: number;
+      } = {}) => {
+        let rows = demoPushSubscriptions.filter((s) =>
+          matchWhere(s as unknown as Record<string, unknown>, where)
+        );
+        if (orderBy) {
+          rows = sortRecordsByOrderBy(
+            rows as unknown as Array<Record<string, unknown>>,
+            orderBy
+          ) as unknown as DemoPushSubscription[];
+        }
+        if (typeof take === "number") {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((s) => pickSelect({ ...s }, select));
+      },
+      create: async ({
+        data,
+        select,
+      }: {
+        data: {
+          id?: string;
+          userId: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          userAgent?: string | null;
+          isActive?: boolean;
+        };
+        select?: Record<string, boolean>;
+      }) => {
+        const now = new Date();
+        const created: DemoPushSubscription = {
+          id:
+            data.id ??
+            `push-sub-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          userId: data.userId,
+          endpoint: data.endpoint,
+          p256dh: data.p256dh,
+          auth: data.auth,
+          userAgent: data.userAgent ?? null,
+          isActive: data.isActive ?? true,
+          createdAt: now,
+          updatedAt: now,
+        };
+        demoPushSubscriptions.push(created);
+        return pickSelect({ ...created }, select);
+      },
+      update: async ({
+        where,
+        data,
+        select,
+      }: {
+        where: { id?: string; endpoint?: string };
+        data: Partial<DemoPushSubscription>;
+        select?: Record<string, boolean>;
+      }) => {
+        const idx = demoPushSubscriptions.findIndex((s) =>
+          where.id ? s.id === where.id : s.endpoint === where.endpoint
+        );
+        if (idx === -1) throw new Error("PushSubscription not found");
+        demoPushSubscriptions[idx] = {
+          ...demoPushSubscriptions[idx],
+          ...data,
+          updatedAt: new Date(),
+        };
+        return pickSelect({ ...demoPushSubscriptions[idx] }, select);
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where?: Record<string, unknown>;
+        data: Partial<DemoPushSubscription>;
+      }) => {
+        let count = 0;
+        const now = new Date();
+        for (let i = 0; i < demoPushSubscriptions.length; i++) {
+          if (
+            matchWhere(
+              demoPushSubscriptions[i] as unknown as Record<string, unknown>,
+              where
+            )
+          ) {
+            demoPushSubscriptions[i] = {
+              ...demoPushSubscriptions[i],
+              ...data,
+              updatedAt: now,
+            };
+            count++;
+          }
+        }
+        return { count };
+      },
+      upsert: async ({
+        where,
+        create,
+        update,
+        select,
+      }: {
+        where: { id?: string; endpoint?: string };
+        create: {
+          id?: string;
+          userId: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          userAgent?: string | null;
+          isActive?: boolean;
+        };
+        update: Partial<DemoPushSubscription>;
+        select?: Record<string, boolean>;
+      }) => {
+        const idx = demoPushSubscriptions.findIndex((s) =>
+          where.id ? s.id === where.id : s.endpoint === where.endpoint
+        );
+        const now = new Date();
+        if (idx !== -1) {
+          demoPushSubscriptions[idx] = {
+            ...demoPushSubscriptions[idx],
+            ...update,
+            updatedAt: now,
+          };
+          return pickSelect({ ...demoPushSubscriptions[idx] }, select);
+        }
+        const created: DemoPushSubscription = {
+          id:
+            create.id ??
+            `push-sub-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+          userId: create.userId,
+          endpoint: create.endpoint,
+          p256dh: create.p256dh,
+          auth: create.auth,
+          userAgent: create.userAgent ?? null,
+          isActive: create.isActive ?? true,
+          createdAt: now,
+          updatedAt: now,
+        };
+        demoPushSubscriptions.push(created);
+        return pickSelect({ ...created }, select);
+      },
+      delete: async ({
+        where,
+      }: {
+        where: { id?: string; endpoint?: string };
+      }) => {
+        const idx = demoPushSubscriptions.findIndex((s) =>
+          where.id ? s.id === where.id : s.endpoint === where.endpoint
+        );
+        if (idx === -1) throw new Error("PushSubscription not found");
+        const [removed] = demoPushSubscriptions.splice(idx, 1);
+        return removed;
+      },
+      deleteMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
+        let count = 0;
+        for (let i = demoPushSubscriptions.length - 1; i >= 0; i--) {
+          if (
+            matchWhere(
+              demoPushSubscriptions[i] as unknown as Record<string, unknown>,
+              where
+            )
+          ) {
+            demoPushSubscriptions.splice(i, 1);
+            count++;
+          }
+        }
+        return { count };
+      },
+      count: async ({ where }: { where?: Record<string, unknown> } = {}) => {
+        return demoPushSubscriptions.filter((s) =>
+          matchWhere(s as unknown as Record<string, unknown>, where)
+        ).length;
       },
     },
   };

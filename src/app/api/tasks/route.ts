@@ -25,6 +25,7 @@ import {
   VN_TIMEZONE,
 } from "@/lib/time-guard";
 import { ReportPeriod, resolveReportPeriodRange } from "@/lib/kpi-engine";
+import { dispatchPushInBackground } from "@/lib/push/web-push";
 import { handleApiError } from "@/app/api/_lib/response";
 
 export async function GET(req: NextRequest) {
@@ -414,6 +415,17 @@ export async function POST(req: NextRequest) {
       }
       return results;
     });
+
+    for (const task of createdTasks) {
+      if (task.assigneeId !== user.id) {
+        dispatchPushInBackground([task.assigneeId], {
+          title: "Nhiệm vụ mới được giao",
+          body: `${user.name} đã giao nhiệm vụ "${task.title}" (${task.code}).`,
+          url: `/tasks?taskId=${task.id}`,
+          tag: `new-task-${task.id}`,
+        });
+      }
+    }
 
     return NextResponse.json(
       {

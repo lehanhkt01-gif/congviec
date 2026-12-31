@@ -8,7 +8,12 @@ export const metadata: Metadata = {
   title: "Quản lý Công việc & KPI — UBMTTQ xã Ea Súp",
   description:
     "Hệ thống quản lý công việc và đánh giá KPI — Cơ quan Ủy ban MTTQ Việt Nam xã Ea Súp",
-  manifest: "/manifest.json",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "KPI Mặt trận xã Ea Súp",
+    statusBarStyle: "default",
+  },
   icons: {
     icon: "/mttq-logo.png",
     shortcut: "/mttq-logo.png",

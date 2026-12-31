@@ -24,6 +24,7 @@ import {
   computeVnRange,
   type PublicDashboardPeriod,
 } from "@/lib/grassroots/public-dashboard";
+import { dispatchPushInBackground } from "@/lib/push/web-push";
 import { handleApiError } from "@/app/api/_lib/response";
 import {
   buildGrassrootsTwoAxisWhere,
@@ -409,7 +410,8 @@ export async function POST(req: NextRequest) {
     const timeTail = Date.now().toString().slice(-3);
     const totalTargets = targetVillages.length * targetOrgs.length;
 
-    const createdList = await prisma.$transaction(async (tx) => {
+    const { tasksCreated: createdList, grassrootsPushNotifications } =
+      await prisma.$transaction(async (tx) => {
       const activeReps = await tx.user.findMany({
         where: {
           role: Role.VILLAGE_REP,
@@ -565,8 +567,24 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return tasksCreated;
+      return {
+        tasksCreated,
+        grassrootsPushNotifications: notificationsToCreate.filter(
+          (n) => n.type === NotificationType.GRASSROOTS_REPORT
+        ),
+      };
     });
+
+    for (const notif of grassrootsPushNotifications) {
+      dispatchPushInBackground([notif.recipientId], {
+        title: notif.title,
+        body: notif.body,
+        url: notif.linkUrl,
+        tag: notif.taskId
+          ? `grassroots-report-${notif.taskId}`
+          : "grassroots-report",
+      });
+    }
 
     const formattedTasks = createdList.map((t) => ({
       ...t,

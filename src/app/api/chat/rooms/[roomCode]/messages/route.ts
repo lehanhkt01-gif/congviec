@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { NotificationType, Role } from "@prisma/client";
+import {
+  AccountLayer,
+  ChatRoomCode,
+  NotificationType,
+  Role,
+} from "@prisma/client";
 import { prisma } from "@/lib/auth";
 import {
   assertCanAccessChatRoom,
@@ -9,6 +14,7 @@ import {
   isValidChatRoomCode,
 } from "@/lib/chat/group-chat-guard";
 import { emitChatEvent } from "@/lib/chat/event-bus";
+import { dispatchPushInBackground } from "@/lib/push/web-push";
 import { handleApiError } from "@/app/api/_lib/response";
 import { requireGuardUser } from "@/app/api/grassroots/_lib";
 import {
@@ -214,25 +220,70 @@ export async function POST(req: NextRequest, context: RouteContext) {
     });
 
     const notifyRecipientIds = validMentionIds.filter((uid) => uid !== user.id);
+    const roomTitle = CHAT_ROOM_META[roomCode].title;
+    const snippet = `${user.name}: ${content.slice(0, 120)}`;
+
     if (notifyRecipientIds.length > 0) {
-      const roomTitle = CHAT_ROOM_META[roomCode].title;
-      const snippet = `${user.name}: ${content.slice(0, 120)}`;
+      const mentionNotifications = notifyRecipientIds.map((recipientId) => {
+        const recipientRole = mentionableMap.get(recipientId)?.role;
+        const basePath =
+          recipientRole === Role.VILLAGE_REP ? "/grassroots" : "/dashboard";
+        return {
+          recipientId,
+          actorId: user.id,
+          type: NotificationType.CHAT_MENTION,
+          title: `Bạn được nhắc tên trong ${roomTitle}`,
+          body: snippet,
+          linkUrl: `${basePath}?openChat=${roomCode}&msgId=${created.id}`,
+        };
+      });
 
       await prisma.notification.createMany({
-        data: notifyRecipientIds.map((recipientId) => {
-          const recipientRole = mentionableMap.get(recipientId)?.role;
-          const basePath =
-            recipientRole === Role.VILLAGE_REP ? "/grassroots" : "/dashboard";
-          return {
-            recipientId,
-            actorId: user.id,
-            type: NotificationType.CHAT_MENTION,
-            title: `Bạn được nhắc tên trong ${roomTitle}`,
-            body: snippet,
-            linkUrl: `${basePath}?openChat=${roomCode}&msgId=${created.id}`,
-          };
-        }),
+        data: mentionNotifications,
       });
+
+      const recipientsByLink = new Map<string, string[]>();
+      for (const item of mentionNotifications) {
+        const list = recipientsByLink.get(item.linkUrl) ?? [];
+        list.push(item.recipientId);
+        recipientsByLink.set(item.linkUrl, list);
+      }
+
+      for (const [linkUrl, recipientIds] of recipientsByLink.entries()) {
+        dispatchPushInBackground(recipientIds, {
+          title: `Bạn được nhắc tên trong ${roomTitle}`,
+          body: snippet,
+          url: linkUrl,
+          tag: `chat-mention-${roomCode}`,
+        });
+      }
+    }
+
+    if (roomCode === ChatRoomCode.COMMUNE_AGENCY_GROUP) {
+      const mentionedSet = new Set(notifyRecipientIds);
+      const otherCommuneMembers = await prisma.user.findMany({
+        where: {
+          id: { not: user.id },
+          accountLayer: AccountLayer.COMMUNE_AGENCY,
+          role: { not: Role.GUEST },
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+
+      const groupRecipientIds = otherCommuneMembers
+        .map((m) => m.id)
+        .filter((uid) => !mentionedSet.has(uid));
+
+      if (groupRecipientIds.length > 0) {
+        dispatchPushInBackground(groupRecipientIds, {
+          title: roomTitle,
+          body: snippet,
+          url: `/dashboard?openChat=${roomCode}&msgId=${created.id}`,
+          tag: "chat-commune",
+        });
+      }
     }
 
     return NextResponse.json({ message: formattedMessage }, { status: 201 });

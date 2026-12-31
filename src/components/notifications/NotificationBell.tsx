@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { formatVietnamDateTime } from "@/components/utils/time";
+import { PushNotificationToggle } from "@/components/notifications/PushNotificationToggle";
 
 export type NotificationType =
   | "MENTION"
@@ -102,7 +103,11 @@ function parseChatLink(
   }
 }
 
-export function NotificationBell() {
+export interface NotificationBellProps {
+  isGuest?: boolean;
+}
+
+export function NotificationBell({ isGuest = false }: NotificationBellProps) {
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mobileSheetRef = useRef<HTMLDivElement | null>(null);
@@ -273,6 +278,9 @@ export function NotificationBell() {
           </button>
         </div>
       </div>
+
+      {/* Push Notification Toggle */}
+      <PushNotificationToggle isGuest={isGuest} />
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto overscroll-contain p-2">
