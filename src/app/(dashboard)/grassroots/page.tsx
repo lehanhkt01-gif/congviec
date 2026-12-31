@@ -310,29 +310,28 @@ export default function GrassrootsPage() {
       <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-surface-card p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-extrabold tracking-tight text-stone-900 sm:text-lg">
+            <h1 className="text-sm font-extrabold uppercase tracking-tight text-stone-900 sm:text-base">
               {isVillageRep
-                ? "Cổng Cơ sở — Thôn / Buôn"
+                ? `${myVillageLabel} - ĐĂNG KÝ CÔNG VIỆC VÀ GỬI BÁO CÁO`
                 : "Cổng Cơ sở (20 thôn, buôn)"}
             </h1>
             {isVillageRep ? (
-              <Badge tone="accent">
-                {myVillageLabel} · {myOrgLabel}
-              </Badge>
+              <Badge tone="accent">{myOrgLabel}</Badge>
             ) : null}
           </div>
-          <p className="text-xs text-stone-600">
-            {isVillageRep
-              ? "Đăng ký công việc, gửi báo cáo kèm ảnh chụp và theo dõi phản hồi từ Ủy ban MTTQ xã."
-              : "Tiếp nhận, theo dõi hoạt động và quản lý tài khoản 05 khối tại 20 thôn, buôn xã Ea Súp."}
-          </p>
+          {!isVillageRep ? (
+            <p className="text-xs text-stone-600">
+              Tiếp nhận, theo dõi hoạt động và quản lý tài khoản 05 khối tại 20
+              thôn, buôn xã Ea Súp.
+            </p>
+          ) : null}
         </div>
 
         {!isGuest && (isVillageRep || agencyTab === "tasks") ? (
-          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+          <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-row">
             <Button
               variant="secondary"
-              size="md"
+              size="sm"
               onClick={() => {
                 setExportError(null);
                 if (isVillageRep) {
@@ -359,19 +358,19 @@ export default function GrassrootsPage() {
                 }
                 setExportOpen(true);
               }}
-              icon={<FileDown className="h-4 w-4" />}
-              className="min-h-[44px] w-full sm:w-auto"
+              icon={<FileDown className="h-3.5 w-3.5 shrink-0" />}
+              className="min-h-[42px] w-full px-2.5 text-xs sm:w-auto sm:px-3.5"
             >
-              Xuất báo cáo .docx
+              Xuất Báo Cáo
             </Button>
             <Button
               variant="primary"
-              size="md"
+              size="sm"
               onClick={() => setCreateOpen(true)}
-              icon={<Plus className="h-4 w-4" />}
-              className="min-h-[44px] w-full sm:w-auto"
+              icon={<Plus className="h-3.5 w-3.5 shrink-0" />}
+              className="min-h-[42px] w-full px-2.5 text-xs sm:w-auto sm:px-3.5"
             >
-              Đăng ký việc / Gửi báo cáo
+              Công việc/Báo cáo
             </Button>
           </div>
         ) : null}
@@ -411,7 +410,7 @@ export default function GrassrootsPage() {
             }`}
           >
             <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">Khối đoàn thể toàn xã</span>
+            <span className="truncate">Toàn xã</span>
           </button>
         </div>
       ) : canManageAccounts ? (

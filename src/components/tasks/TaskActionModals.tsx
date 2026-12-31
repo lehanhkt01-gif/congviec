@@ -19,10 +19,12 @@ export function EditTaskModal({
   task,
   onClose,
   onSaved,
+  onRequestDelete,
 }: {
   task: TaskItem | null;
   onClose: () => void;
   onSaved: () => void;
+  onRequestDelete?: () => void;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -164,13 +166,35 @@ export function EditTaskModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-stone-200 pt-3">
-          <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
-            Hủy
-          </Button>
-          <Button type="submit" variant="primary" size="sm" loading={loading}>
-            Lưu thay đổi
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 pt-3">
+          <div>
+            {onRequestDelete ? (
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                onClick={onRequestDelete}
+                disabled={loading}
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Xóa nhiệm vụ
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onClose}
+              disabled={loading}
+            >
+              Hủy
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={loading}>
+              Lưu thay đổi
+            </Button>
+          </div>
         </div>
       </form>
     </Modal>

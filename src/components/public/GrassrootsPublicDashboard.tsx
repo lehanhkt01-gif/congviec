@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  ArrowLeft,
   ArrowUpDown,
   Building2,
   Calendar,
@@ -16,6 +17,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import type { UserProfile } from "@/components/types";
 import { Button } from "@/components/ui/Button";
 import { StateContainer } from "@/components/ui/StateContainer";
 import {
@@ -139,6 +141,26 @@ export function GrassrootsPublicDashboard() {
   const [data, setData] = useState<PublicDashboardResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.user) {
+          setCurrentUser(json.user);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setCheckingAuth(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [drawerState, setDrawerState] = useState<{
     open: boolean;
@@ -344,13 +366,58 @@ export function GrassrootsPublicDashboard() {
             </div>
           </div>
 
-          <Link
-            href="/login"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
-          >
-            <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Đăng nhập</span>
-          </Link>
+          {checkingAuth ? (
+            <div className="h-9 w-28 animate-pulse rounded-lg bg-stone-200" />
+          ) : currentUser ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="hidden text-right sm:block">
+                <p className="text-xs font-bold leading-tight text-stone-900">
+                  {currentUser.name}
+                </p>
+                <p className="text-[11px] leading-tight text-stone-600">
+                  {currentUser.position}
+                  {currentUser.villageName ? ` · ${currentUser.villageName}` : ""}
+                </p>
+              </div>
+              {currentUser.avatarUrl ? (
+                <Image
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.name}
+                  width={32}
+                  height={32}
+                  unoptimized
+                  className="h-8 w-8 shrink-0 rounded-full border border-stone-200 object-cover"
+                />
+              ) : (
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-white">
+                  {currentUser.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(-1)[0]?.[0]
+                    ?.toUpperCase() ?? "C"}
+                </span>
+              )}
+              <Link
+                href={
+                  (currentUser.role as string) === "VILLAGE_REP"
+                    ? "/grassroots"
+                    : "/dashboard"
+                }
+                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:px-3"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Làm việc</span>
+              </Link>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
+            >
+              <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Đăng nhập</span>
+            </Link>
+          )}
         </div>
       </header>
 

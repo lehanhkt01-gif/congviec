@@ -45,6 +45,7 @@ export interface TaskSocialPanelProps {
   initialCommentCount?: number;
   isGuest?: boolean;
   defaultOpen?: boolean;
+  rightActions?: React.ReactNode;
 }
 
 function renderCommentWithMentions(
@@ -102,6 +103,7 @@ export function TaskSocialPanel({
   initialCommentCount = 0,
   isGuest = false,
   defaultOpen = false,
+  rightActions,
 }: TaskSocialPanelProps) {
   const [liked, setLiked] = useState(initialLikedByMe);
   const [reactionCount, setReactionCount] = useState(initialReactionCount);
@@ -413,86 +415,102 @@ export function TaskSocialPanel({
   return (
     <div className="mt-3 border-t border-stone-100 pt-2.5">
       {/* Compact Social Action Bar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          className="relative"
-          onMouseEnter={() => {
-            if (reactionCount > 0) {
-              setShowReactionTooltip(true);
-              loadReactionUsers();
-            }
-          }}
-          onMouseLeave={() => setShowReactionTooltip(false)}
-        >
-          {isGuest ? (
-            <span
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-stone-200 bg-surface-warm px-2.5 text-xs font-semibold text-stone-600"
-              title="Lượt thả tim"
-            >
-              <Heart className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
-              <span>{reactionCount}</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={handleToggleLike}
-              disabled={togglingLike}
-              aria-pressed={liked}
-              aria-label={liked ? "Bỏ thả tim" : "Thả tim"}
-              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
-                liked
-                  ? "border-accent/30 bg-accent-soft text-accent"
-                  : "border-stone-200 bg-surface-card text-stone-700 hover:bg-surface-muted active:bg-stone-200"
-              }`}
-            >
-              <Heart
-                className={`h-4 w-4 shrink-0 ${
-                  liked ? "fill-accent text-accent" : "text-stone-500"
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <div
+            className="relative"
+            onMouseEnter={() => {
+              if (reactionCount > 0) {
+                setShowReactionTooltip(true);
+                loadReactionUsers();
+              }
+            }}
+            onMouseLeave={() => setShowReactionTooltip(false)}
+          >
+            {isGuest ? (
+              <span
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-stone-200 bg-surface-warm px-2.5 text-xs font-semibold text-stone-600"
+                title="Lượt thả tim"
+              >
+                <Heart
+                  className="h-3.5 w-3.5 text-stone-400"
+                  aria-hidden="true"
+                />
+                <span>{reactionCount}</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleToggleLike}
+                disabled={togglingLike}
+                aria-pressed={liked}
+                aria-label={liked ? "Bỏ thả tim" : "Thả tim"}
+                title={liked ? "Bỏ thả tim" : "Thả tim"}
+                className={`inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
+                  liked
+                    ? "border-accent/30 bg-accent-soft text-accent"
+                    : "border-stone-200 bg-surface-card text-stone-700 hover:bg-surface-muted active:bg-stone-200"
                 }`}
-                aria-hidden="true"
-              />
-              <span>{reactionCount > 0 ? reactionCount : "Thả tim"}</span>
-            </button>
-          )}
+              >
+                <Heart
+                  className={`h-4 w-4 shrink-0 ${
+                    liked ? "fill-accent text-accent" : "text-stone-500"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{reactionCount}</span>
+              </button>
+            )}
 
-          {showReactionTooltip && reactionCount > 0 ? (
-            <div
-              role="tooltip"
-              className="absolute bottom-full left-0 z-40 mb-1.5 w-52 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-2 text-[11px] text-white shadow-lg"
-            >
-              <p className="mb-1 font-bold text-stone-300">
-                Người đã thả tim ({reactionCount}):
-              </p>
-              {loadingReactions && reactionUsers.length === 0 ? (
-                <p className="text-stone-400">Đang tải...</p>
-              ) : reactionUsers.length > 0 ? (
-                <ul className="max-h-36 space-y-0.5 overflow-y-auto">
-                  {reactionUsers.map((u) => (
-                    <li key={u.id} className="truncate font-medium">
-                      {u.name}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-stone-400">Có {reactionCount} lượt thả tim</p>
-              )}
-            </div>
-          ) : null}
+            {showReactionTooltip && reactionCount > 0 ? (
+              <div
+                role="tooltip"
+                className="absolute bottom-full left-0 z-40 mb-1.5 w-52 rounded-lg border border-stone-700 bg-stone-900 px-2.5 py-2 text-[11px] text-white shadow-lg"
+              >
+                <p className="mb-1 font-bold text-stone-300">
+                  Người đã thả tim ({reactionCount}):
+                </p>
+                {loadingReactions && reactionUsers.length === 0 ? (
+                  <p className="text-stone-400">Đang tải...</p>
+                ) : reactionUsers.length > 0 ? (
+                  <ul className="max-h-36 space-y-0.5 overflow-y-auto">
+                    {reactionUsers.map((u) => (
+                      <li key={u.id} className="truncate font-medium">
+                        {u.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-stone-400">
+                    Có {reactionCount} lượt thả tim
+                  </p>
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setOpenComments((prev) => !prev)}
+            aria-expanded={openComments}
+            aria-label={`Bình luận (${commentCount})`}
+            title={`Bình luận (${commentCount})`}
+            className={`inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
+              openComments
+                ? "border-stone-300 bg-stone-900 text-white"
+                : "border-stone-200 bg-surface-card text-stone-700 hover:bg-surface-muted active:bg-stone-200"
+            }`}
+          >
+            <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{commentCount}</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOpenComments((prev) => !prev)}
-          aria-expanded={openComments}
-          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] ${
-            openComments
-              ? "border-stone-300 bg-stone-900 text-white"
-              : "border-stone-200 bg-surface-card text-stone-700 hover:bg-surface-muted active:bg-stone-200"
-          }`}
-        >
-          <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Bình luận ({commentCount})</span>
-        </button>
+        {rightActions ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {rightActions}
+          </div>
+        ) : null}
       </div>
 
       {/* Expandable Comments Section */}

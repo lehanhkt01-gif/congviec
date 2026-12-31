@@ -101,8 +101,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
                 kpiPenaltyPercent: isOverdue ? 25 : 0,
                 isDefinitionLocked: true,
                 isResultLocked: true,
-                reviewNote:
-                  "Tự động phê duyệt (chế độ Thủ trưởng bật cho công việc cán bộ tự đăng ký).",
+                reviewNote: "Tự động phê duyệt.",
               }
             : {}),
         },

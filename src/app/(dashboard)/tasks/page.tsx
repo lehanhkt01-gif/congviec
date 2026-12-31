@@ -10,7 +10,6 @@ import {
   PlusCircle,
   Search,
   Send,
-  Trash2,
 } from "lucide-react";
 import type {
   DashboardMode,
@@ -517,72 +516,22 @@ export default function TasksPage() {
                     <span className="font-bold text-accent">
                       Ý kiến duyệt:{" "}
                     </span>
-                    {task.reviewNote}
+                    {task.reviewNote.replace(/\s*\([^)]*\)/g, "")}
                   </div>
                 ) : null}
 
-                {/* Action Bar — strictly hidden for GUEST */}
-                {!isGuest ? (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
-                      {resLocked &&
-                      task.status !== "COMPLETED" &&
-                      task.status !== "COMPLETED_OVERDUE" ? (
-                        <span className="inline-flex items-center gap-1 font-semibold text-accent">
-                          <Lock className="h-3 w-3" /> Đã khóa nộp kết quả (quá
-                          T+1)
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {canEditDef ? (
-                        <>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setEditingTask(task)}
-                            icon={<Edit3 className="h-3.5 w-3.5" />}
-                          >
-                            Sửa
-                          </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() => setDeletingTask(task)}
-                            icon={<Trash2 className="h-3.5 w-3.5" />}
-                          >
-                            Xóa
-                          </Button>
-                        </>
-                      ) : null}
-
-                      {canSubmit ? (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => setSubmittingTask(myTaskForSubmit)}
-                          icon={<Send className="h-3.5 w-3.5" />}
-                        >
-                          Nộp kết quả
-                        </Button>
-                      ) : null}
-
-                      {canReview ? (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => setReviewingTask(task)}
-                          icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                        >
-                          Duyệt / Trả lại
-                        </Button>
-                      ) : null}
-                    </div>
+                {!isGuest &&
+                resLocked &&
+                task.status !== "COMPLETED" &&
+                task.status !== "COMPLETED_OVERDUE" ? (
+                  <div className="mt-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                      <Lock className="h-3 w-3" /> Đã khóa nộp kết quả (quá T+1)
+                    </span>
                   </div>
                 ) : null}
 
-                {/* Social Reactions & @mention Comments */}
+                {/* Compact 1-row Social Reactions, Comments & Task Actions */}
                 <TaskSocialPanel
                   taskId={task.id}
                   initialReactionCount={
@@ -599,6 +548,45 @@ export default function TasksPage() {
                   }
                   isGuest={isGuest}
                   defaultOpen={focusedTaskId === task.id}
+                  rightActions={
+                    !isGuest ? (
+                      <>
+                        {canEditDef ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditingTask(task)}
+                            title="Sửa / Xóa nhiệm vụ"
+                            aria-label="Sửa nhiệm vụ"
+                            className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-stone-200 bg-surface-card text-stone-700 transition-colors hover:bg-surface-muted hover:text-stone-900 active:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[36px] sm:min-w-[36px]"
+                          >
+                            <Edit3 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
+
+                        {canSubmit ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setSubmittingTask(myTaskForSubmit)}
+                            icon={<Send className="h-3.5 w-3.5" />}
+                          >
+                            Nộp kết quả
+                          </Button>
+                        ) : null}
+
+                        {canReview ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setReviewingTask(task)}
+                            icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                          >
+                            Duyệt / Trả lại
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : null
+                  }
                 />
               </article>
             );
@@ -611,6 +599,15 @@ export default function TasksPage() {
         task={editingTask}
         onClose={() => setEditingTask(null)}
         onSaved={fetchTasks}
+        onRequestDelete={
+          editingTask
+            ? () => {
+                const target = editingTask;
+                setEditingTask(null);
+                setDeletingTask(target);
+              }
+            : undefined
+        }
       />
       <DeleteTaskModal
         task={deletingTask}

@@ -350,7 +350,7 @@ export async function POST(req: NextRequest) {
                   kpiPenaltyPercent: 0,
                   isDefinitionLocked: true,
                   isResultLocked: true,
-                  reviewNote: "Đã hoàn thành khi nhập nhiệm vụ (Đã làm).",
+                  reviewNote: "Đã hoàn thành khi nhập nhiệm vụ.",
                 }
               : {}),
           },
