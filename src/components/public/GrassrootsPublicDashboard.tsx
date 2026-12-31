@@ -126,7 +126,11 @@ function getOrgCellClass(status: PublicOrgStatus): string {
   }
 }
 
-export function GrassrootsPublicDashboard() {
+export function GrassrootsPublicDashboard({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const todayIso = useMemo(() => getTodayVietnamISO(), []);
 
   const [period, setPeriod] = useState<PeriodType>("month");
@@ -145,6 +149,10 @@ export function GrassrootsPublicDashboard() {
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
 
   useEffect(() => {
+    if (embedded) {
+      setCheckingAuth(false);
+      return;
+    }
     let cancelled = false;
     fetch("/api/me", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -160,7 +168,7 @@ export function GrassrootsPublicDashboard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [embedded]);
 
   const [drawerState, setDrawerState] = useState<{
     open: boolean;
@@ -343,85 +351,101 @@ export function GrassrootsPublicDashboard() {
     period === "custom" && Boolean(customFrom && customTo && customFrom > customTo);
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-surface-warm text-stone-900">
-      {/* Public Hallmark Header */}
-      <header className="sticky top-0 z-30 border-b border-stone-200 bg-surface-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Image
-              src="/mttq-logo.png"
-              alt="Logo Mặt trận Tổ quốc Việt Nam"
-              width={40}
-              height={40}
-              unoptimized
-              className="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10"
-            />
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-accent sm:text-[11px]">
-                Ủy ban MTTQ Việt Nam xã Ea Súp
-              </p>
-              <h1 className="truncate text-sm font-extrabold tracking-tight text-stone-900 sm:text-base lg:text-lg">
-                Bảng theo dõi công khai 20 thôn, buôn — Xã Ea Súp
-              </h1>
-            </div>
-          </div>
-
-          {checkingAuth ? (
-            <div className="h-9 w-28 animate-pulse rounded-lg bg-stone-200" />
-          ) : currentUser ? (
-            <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden text-right sm:block">
-                <p className="text-xs font-bold leading-tight text-stone-900">
-                  {currentUser.name}
+    <div
+      className={
+        embedded
+          ? "space-y-4 overflow-x-hidden text-stone-900"
+          : "min-h-screen overflow-x-hidden bg-surface-warm text-stone-900"
+      }
+    >
+      {/* Public Hallmark Header (only in standalone /cong-khai mode) */}
+      {!embedded ? (
+        <header className="sticky top-0 z-30 border-b border-stone-200 bg-surface-card/95 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Image
+                src="/mttq-logo.png"
+                alt="Logo Mặt trận Tổ quốc Việt Nam"
+                width={40}
+                height={40}
+                unoptimized
+                className="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-accent sm:text-[11px]">
+                  Ủy ban MTTQ Việt Nam xã Ea Súp
                 </p>
-                <p className="text-[11px] leading-tight text-stone-600">
-                  {currentUser.position}
-                  {currentUser.villageName ? ` · ${currentUser.villageName}` : ""}
-                </p>
+                <h1 className="truncate text-sm font-extrabold tracking-tight text-stone-900 sm:text-base lg:text-lg">
+                  Bảng theo dõi công khai 20 thôn, buôn — Xã Ea Súp
+                </h1>
               </div>
-              {currentUser.avatarUrl ? (
-                <Image
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.name}
-                  width={32}
-                  height={32}
-                  unoptimized
-                  className="h-8 w-8 shrink-0 rounded-full border border-stone-200 object-cover"
-                />
-              ) : (
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-white">
-                  {currentUser.name
-                    .trim()
-                    .split(/\s+/)
-                    .slice(-1)[0]?.[0]
-                    ?.toUpperCase() ?? "C"}
-                </span>
-              )}
-              <Link
-                href={
-                  (currentUser.role as string) === "VILLAGE_REP"
-                    ? "/grassroots"
-                    : "/dashboard"
-                }
-                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:px-3"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Làm việc</span>
-              </Link>
             </div>
-          ) : (
-            <Link
-              href="/login"
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
-            >
-              <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Đăng nhập</span>
-            </Link>
-          )}
-        </div>
-      </header>
 
-      <main className="mx-auto w-full max-w-7xl space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-6">
+            {checkingAuth ? (
+              <div className="h-9 w-28 animate-pulse rounded-lg bg-stone-200" />
+            ) : currentUser ? (
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="hidden text-right sm:block">
+                  <p className="text-xs font-bold leading-tight text-stone-900">
+                    {currentUser.name}
+                  </p>
+                  <p className="text-[11px] leading-tight text-stone-600">
+                    {currentUser.position}
+                    {currentUser.villageName
+                      ? ` · ${currentUser.villageName}`
+                      : ""}
+                  </p>
+                </div>
+                {currentUser.avatarUrl ? (
+                  <Image
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.name}
+                    width={32}
+                    height={32}
+                    unoptimized
+                    className="h-8 w-8 shrink-0 rounded-full border border-stone-200 object-cover"
+                  />
+                ) : (
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-white">
+                    {currentUser.name
+                      .trim()
+                      .split(/\s+/)
+                      .slice(-1)[0]?.[0]
+                      ?.toUpperCase() ?? "C"}
+                  </span>
+                )}
+                <Link
+                  href={
+                    (currentUser.role as string) === "VILLAGE_REP"
+                      ? "/grassroots"
+                      : "/dashboard"
+                  }
+                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:px-3"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Làm việc</span>
+                </Link>
+              </div>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover active:bg-accent-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 sm:px-4 sm:text-sm"
+              >
+                <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Đăng nhập</span>
+              </Link>
+            )}
+          </div>
+        </header>
+      ) : null}
+
+      <main
+        className={
+          embedded
+            ? "space-y-4 sm:space-y-5"
+            : "mx-auto w-full max-w-7xl space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-6"
+        }
+      >
         {/* 1-tap Period Filter Bar */}
         <section
           aria-label="Bộ lọc thời gian"
@@ -1068,9 +1092,11 @@ export function GrassrootsPublicDashboard() {
       </main>
 
       {/* Public Footer */}
-      <footer className="mx-auto max-w-7xl px-3 py-6 text-center text-[11px] text-stone-500 sm:px-6">
-        Dữ liệu công khai tổng hợp từ 20 thôn, buôn · Múi giờ chuẩn Asia/Ho_Chi_Minh (UTC+7)
-      </footer>
+      {!embedded ? (
+        <footer className="mx-auto max-w-7xl px-3 py-6 text-center text-[11px] text-stone-500 sm:px-6">
+          Dữ liệu công khai tổng hợp từ 20 thôn, buôn · Múi giờ chuẩn Asia/Ho_Chi_Minh (UTC+7)
+        </footer>
+      ) : null}
 
       {/* Village / Org Detail Drawer */}
       <VillageDetailDrawer

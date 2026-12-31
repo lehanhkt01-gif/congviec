@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   Building2,
   CheckCircle2,
   FileDown,
@@ -20,6 +21,7 @@ import { StateContainer } from "@/components/ui/StateContainer";
 import { TaskSocialPanel } from "@/components/social/TaskSocialPanel";
 import { GrassrootsTaskModal } from "@/components/grassroots/GrassrootsTaskModal";
 import { GrassrootsAccountsTab } from "@/components/grassroots/GrassrootsAccountsTab";
+import { GrassrootsPublicDashboard } from "@/components/public/GrassrootsPublicDashboard";
 import {
   GRASSROOTS_STATUS_META,
   type GrassrootsReportStatus,
@@ -34,8 +36,8 @@ import {
 } from "@/lib/constants/villages";
 import { formatVietnamDateTime } from "@/components/utils/time";
 
-type VillageScopeTab = "village" | "org";
-type AgencyMainTab = "tasks" | "accounts";
+type VillageScopeTab = "overview" | "village" | "org";
+type AgencyMainTab = "overview" | "tasks" | "accounts";
 
 const STATUS_FILTER_OPTIONS: Array<{
   value: "ALL" | GrassrootsReportStatus;
@@ -52,8 +54,8 @@ export default function GrassrootsPage() {
   const [me, setMe] = useState<GrassrootsSessionUser | null>(null);
   const [loadingMe, setLoadingMe] = useState(true);
 
-  const [agencyTab, setAgencyTab] = useState<AgencyMainTab>("tasks");
-  const [villageScope, setVillageScope] = useState<VillageScopeTab>("village");
+  const [agencyTab, setAgencyTab] = useState<AgencyMainTab>("overview");
+  const [villageScope, setVillageScope] = useState<VillageScopeTab>("overview");
 
   const [villageFilter, setVillageFilter] = useState("ALL");
   const [orgFilter, setOrgFilter] = useState("ALL");
@@ -65,13 +67,21 @@ export default function GrassrootsPage() {
   useEffect(() => {
     try {
       const savedAgencyTab = window.localStorage.getItem("grassroots_agencyTab");
-      if (savedAgencyTab === "tasks" || savedAgencyTab === "accounts") {
+      if (
+        savedAgencyTab === "overview" ||
+        savedAgencyTab === "tasks" ||
+        savedAgencyTab === "accounts"
+      ) {
         setAgencyTab(savedAgencyTab);
       }
       const savedVillageScope = window.localStorage.getItem(
         "grassroots_villageScope"
       );
-      if (savedVillageScope === "village" || savedVillageScope === "org") {
+      if (
+        savedVillageScope === "overview" ||
+        savedVillageScope === "village" ||
+        savedVillageScope === "org"
+      ) {
         setVillageScope(savedVillageScope);
       }
       const savedVillageFilter = window.localStorage.getItem(
@@ -147,6 +157,7 @@ export default function GrassrootsPage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [focusedTaskId, setFocusedTaskId] = useState<string | null>(null);
+  const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
 
   useEffect(() => {
     function syncFocusFromUrlOrEvent(taskId?: string | null) {
@@ -155,6 +166,7 @@ export default function GrassrootsPage() {
       if (!target) return;
       setFocusedTaskId(target);
       setAgencyTab("tasks");
+      setVillageScope((prev) => (prev === "overview" ? "village" : prev));
     }
 
     syncFocusFromUrlOrEvent();
@@ -212,7 +224,7 @@ export default function GrassrootsPage() {
     try {
       const params = new URLSearchParams();
       if (isVillageRep) {
-        params.set("scope", villageScope);
+        params.set("scope", villageScope === "org" ? "org" : "village");
       } else {
         params.set("scope", "all");
         if (villageFilter !== "ALL") params.set("villageCode", villageFilter);
@@ -327,7 +339,7 @@ export default function GrassrootsPage() {
           ) : null}
         </div>
 
-        {!isGuest && (isVillageRep || agencyTab === "tasks") ? (
+        {!isGuest && (isVillageRep || agencyTab !== "accounts") ? (
           <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-row">
             <Button
               variant="secondary"
@@ -335,7 +347,7 @@ export default function GrassrootsPage() {
               onClick={() => {
                 setExportError(null);
                 if (isVillageRep) {
-                  setExportMode(villageScope);
+                  setExportMode(villageScope === "org" ? "org" : "village");
                   setExportVillageCode(
                     me?.villageCode ?? EA_SUP_VILLAGES[0]?.code ?? "THON_1"
                   );
@@ -376,19 +388,34 @@ export default function GrassrootsPage() {
         ) : null}
       </div>
 
-      {/* Role-specific Tabs */}
+      {/* Role-specific Tabs (Tổng quan stands FIRST before Báo cáo & Việc cơ sở) */}
       {isVillageRep ? (
         <div
           role="tablist"
           aria-label="Phạm vi xem việc cơ sở"
-          className="grid grid-cols-2 gap-1.5 rounded-xl border border-stone-200 bg-surface-card p-1.5"
+          className="grid grid-cols-3 gap-1.5 rounded-xl border border-stone-200 bg-surface-card p-1.5"
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={villageScope === "overview"}
+            onClick={() => setVillageScope("overview")}
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              villageScope === "overview"
+                ? "bg-accent text-white"
+                : "text-stone-700 hover:bg-surface-muted"
+            }`}
+          >
+            <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Tổng quan</span>
+          </button>
+
           <button
             type="button"
             role="tab"
             aria-selected={villageScope === "village"}
             onClick={() => setVillageScope("village")}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               villageScope === "village"
                 ? "bg-accent text-white"
                 : "text-stone-700 hover:bg-surface-muted"
@@ -403,7 +430,7 @@ export default function GrassrootsPage() {
             role="tab"
             aria-selected={villageScope === "org"}
             onClick={() => setVillageScope("org")}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               villageScope === "org"
                 ? "bg-accent text-white"
                 : "text-stone-700 hover:bg-surface-muted"
@@ -413,46 +440,68 @@ export default function GrassrootsPage() {
             <span className="truncate">Toàn xã</span>
           </button>
         </div>
-      ) : canManageAccounts ? (
+      ) : (
         <div
           role="tablist"
           aria-label="Chức năng cổng cơ sở"
-          className="grid grid-cols-2 gap-1.5 rounded-xl border border-stone-200 bg-surface-card p-1.5 sm:inline-flex"
+          className={`grid gap-1.5 rounded-xl border border-stone-200 bg-surface-card p-1.5 sm:inline-flex ${
+            canManageAccounts ? "grid-cols-3" : "grid-cols-2"
+          }`}
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={agencyTab === "overview"}
+            onClick={() => setAgencyTab("overview")}
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[38px] sm:px-4 ${
+              agencyTab === "overview"
+                ? "bg-accent text-white"
+                : "text-stone-700 hover:bg-surface-muted"
+            }`}
+          >
+            <BarChart3 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Tổng quan</span>
+          </button>
+
           <button
             type="button"
             role="tab"
             aria-selected={agencyTab === "tasks"}
             onClick={() => setAgencyTab("tasks")}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[38px] ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[38px] sm:px-4 ${
               agencyTab === "tasks"
                 ? "bg-accent text-white"
                 : "text-stone-700 hover:bg-surface-muted"
             }`}
           >
             <Inbox className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Báo cáo &amp; Việc cơ sở</span>
+            <span className="truncate">Báo cáo &amp; Việc cơ sở</span>
           </button>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={agencyTab === "accounts"}
-            onClick={() => setAgencyTab("accounts")}
-            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[38px] ${
-              agencyTab === "accounts"
-                ? "bg-accent text-white"
-                : "text-stone-700 hover:bg-surface-muted"
-            }`}
-          >
-            <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Quản lý tài khoản cơ sở</span>
-          </button>
+          {canManageAccounts ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={agencyTab === "accounts"}
+              onClick={() => setAgencyTab("accounts")}
+              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:min-h-[38px] sm:px-4 ${
+                agencyTab === "accounts"
+                  ? "bg-accent text-white"
+                  : "text-stone-700 hover:bg-surface-muted"
+              }`}
+            >
+              <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Quản lý tài khoản cơ sở</span>
+            </button>
+          ) : null}
         </div>
-      ) : null}
+      )}
 
       {/* Main Tab Content */}
-      {!isVillageRep && agencyTab === "accounts" && me && canManageAccounts ? (
+      {(isVillageRep && villageScope === "overview") ||
+      (!isVillageRep && agencyTab === "overview") ? (
+        <GrassrootsPublicDashboard key={overviewRefreshKey} embedded />
+      ) : !isVillageRep && agencyTab === "accounts" && me && canManageAccounts ? (
         <GrassrootsAccountsTab currentUser={me} />
       ) : (
         <>
@@ -760,7 +809,10 @@ export default function GrassrootsPage() {
       <GrassrootsTaskModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={fetchTasks}
+        onCreated={() => {
+          fetchTasks();
+          setOverviewRefreshKey((k) => k + 1);
+        }}
         currentUser={me}
       />
 

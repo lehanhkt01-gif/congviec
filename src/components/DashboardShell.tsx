@@ -9,7 +9,6 @@ import {
   BarChart3,
   ClipboardList,
   FileSpreadsheet,
-  Globe,
   LogOut,
   MapPin,
   Plus,
@@ -104,14 +103,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
           visible: true,
           isFloating: false,
         },
-        {
-          href: "/cong-khai",
-          label: "Công khai",
-          mobileLabel: "Công khai",
-          icon: Globe,
-          visible: true,
-          isFloating: false,
-        },
       ]
     : [
         {
@@ -143,7 +134,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           label: "20 Thôn, Buôn",
           mobileLabel: "20 Thôn",
           icon: MapPin,
-          visible: isCommuneStaff,
+          visible: isCommuneStaff || isGuest,
           isFloating: false,
         },
         {
@@ -160,14 +151,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
           mobileLabel: "Cán bộ",
           icon: Users,
           visible: isExecutive,
-          isFloating: false,
-        },
-        {
-          href: "/cong-khai",
-          label: "Công khai",
-          mobileLabel: "Công khai",
-          icon: Globe,
-          visible: true,
           isFloating: false,
         },
       ].filter((item) => item.visible);
@@ -264,17 +247,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
           {/* User Info & Sign Out */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {!isVillageRep && !isGuest ? (
-              <Link
-                href="/cong-khai"
-                title="Xem bảng công khai 20 thôn, buôn"
-                aria-label="Xem bảng công khai 20 thôn, buôn"
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-lg border border-stone-200 bg-surface-card px-2 text-xs font-semibold text-stone-700 transition-colors hover:border-accent/40 hover:bg-surface-muted hover:text-accent active:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
-              >
-                <Globe className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                <span>Công khai</span>
-              </Link>
-            ) : null}
             {loadingUser ? (
               <div className="h-9 w-24 animate-pulse rounded-lg bg-stone-200" />
             ) : user ? (
@@ -352,23 +324,17 @@ export function DashboardShell({ children }: DashboardShellProps) {
       </main>
 
       {/* Mobile Bottom Navigation (360px - 430px PWA-first) */}
-      {(() => {
-        const mobileNavItems =
-          !isVillageRep && !isGuest
-            ? navItems.filter((i) => i.href !== "/cong-khai")
-            : navItems;
-        return (
-          <nav
-            aria-label="Điều hướng di động"
-            className="fixed bottom-0 inset-x-0 z-40 border-t border-stone-200 bg-surface-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-          >
-            <div
-              className="grid items-center gap-1 px-1.5 py-1"
-              style={{
-                gridTemplateColumns: `repeat(${mobileNavItems.length}, minmax(0, 1fr))`,
-              }}
-            >
-              {mobileNavItems.map((item) => {
+      <nav
+        aria-label="Điều hướng di động"
+        className="fixed bottom-0 inset-x-0 z-40 border-t border-stone-200 bg-surface-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        <div
+          className="grid items-center gap-1 px-1.5 py-1"
+          style={{
+            gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active =
               pathname === item.href ||
@@ -408,8 +374,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
           })}
         </div>
       </nav>
-        );
-      })()}
 
       {/* Quick AI Chatbot (only when authenticated) */}
       {user ? <QuickAiChatbot user={user} /> : null}
