@@ -20,6 +20,10 @@ import {
 } from "@/lib/constants/villages";
 import { RbacError } from "@/lib/rbac";
 import { VN_TIMEZONE } from "@/lib/time-guard";
+import {
+  computeVnRange,
+  type PublicDashboardPeriod,
+} from "@/lib/grassroots/public-dashboard";
 import { handleApiError } from "@/app/api/_lib/response";
 import {
   buildGrassrootsTwoAxisWhere,
@@ -89,10 +93,39 @@ export async function GET(req: NextRequest) {
     const orgCodeParam = searchParams.get("orgCode")?.trim().toUpperCase() || "";
     const statusParam = searchParams.get("status")?.trim().toUpperCase() || "";
     const search = searchParams.get("search")?.trim() || "";
+    const periodParam = searchParams.get("period")?.trim().toLowerCase() || "all";
+    const fromParam = searchParams.get("from")?.trim() || undefined;
+    const toParam = searchParams.get("to")?.trim() || undefined;
 
     const filters: Prisma.TaskWhereInput[] = [
       { taskLayer: AccountLayer.GRASSROOTS_VILLAGE },
     ];
+
+    const VALID_PERIODS: PublicDashboardPeriod[] = [
+      "day",
+      "week",
+      "month",
+      "quarter",
+      "year",
+      "custom",
+    ];
+    if (
+      periodParam !== "all" &&
+      VALID_PERIODS.includes(periodParam as PublicDashboardPeriod)
+    ) {
+      const { rangeStart, rangeEnd } = computeVnRange(
+        periodParam as PublicDashboardPeriod,
+        fromParam,
+        toParam,
+        new Date()
+      );
+      filters.push({
+        OR: [
+          { scheduledDate: { gte: rangeStart, lte: rangeEnd } },
+          { createdAt: { gte: rangeStart, lte: rangeEnd } },
+        ],
+      });
+    }
 
     if (isGrassrootsAccount(user)) {
       filters.push(buildGrassrootsTwoAxisWhere(user));

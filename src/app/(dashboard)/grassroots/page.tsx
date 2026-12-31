@@ -24,6 +24,7 @@ import { GrassrootsAccountsTab } from "@/components/grassroots/GrassrootsAccount
 import { GrassrootsPublicDashboard } from "@/components/public/GrassrootsPublicDashboard";
 import {
   GRASSROOTS_STATUS_META,
+  getTodayVietnamDateInput,
   type GrassrootsReportStatus,
   type GrassrootsSessionUser,
   type GrassrootsTaskItem,
@@ -38,6 +39,27 @@ import { formatVietnamDateTime } from "@/components/utils/time";
 
 type VillageScopeTab = "overview" | "village" | "org";
 type AgencyMainTab = "overview" | "tasks" | "accounts";
+type TaskPeriodFilter =
+  | "all"
+  | "day"
+  | "week"
+  | "month"
+  | "quarter"
+  | "year"
+  | "custom";
+
+const PERIOD_FILTER_OPTIONS: Array<{
+  value: TaskPeriodFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Tất cả thời gian" },
+  { value: "day", label: "Ngày nay" },
+  { value: "week", label: "Tuần" },
+  { value: "month", label: "Tháng" },
+  { value: "quarter", label: "Quý" },
+  { value: "year", label: "Năm" },
+  { value: "custom", label: "Tự chọn (từ ngày - đến ngày)" },
+];
 
 const STATUS_FILTER_OPTIONS: Array<{
   value: "ALL" | GrassrootsReportStatus;
@@ -62,6 +84,13 @@ export default function GrassrootsPage() {
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | GrassrootsReportStatus
   >("ALL");
+  const [periodFilter, setPeriodFilter] = useState<TaskPeriodFilter>("all");
+  const [customFrom, setCustomFrom] = useState<string>(() =>
+    getTodayVietnamDateInput()
+  );
+  const [customTo, setCustomTo] = useState<string>(() =>
+    getTodayVietnamDateInput()
+  );
   const [prefsHydrated, setPrefsHydrated] = useState(false);
 
   useEffect(() => {
@@ -106,6 +135,30 @@ export default function GrassrootsPage() {
       ) {
         setStatusFilter(savedStatusFilter);
       }
+      const savedPeriodFilter = window.localStorage.getItem(
+        "grassroots_periodFilter"
+      );
+      if (
+        savedPeriodFilter === "all" ||
+        savedPeriodFilter === "day" ||
+        savedPeriodFilter === "week" ||
+        savedPeriodFilter === "month" ||
+        savedPeriodFilter === "quarter" ||
+        savedPeriodFilter === "year" ||
+        savedPeriodFilter === "custom"
+      ) {
+        setPeriodFilter(savedPeriodFilter);
+      }
+      const savedCustomFrom = window.localStorage.getItem(
+        "grassroots_customFrom"
+      );
+      if (savedCustomFrom) {
+        setCustomFrom(savedCustomFrom);
+      }
+      const savedCustomTo = window.localStorage.getItem("grassroots_customTo");
+      if (savedCustomTo) {
+        setCustomTo(savedCustomTo);
+      }
     } catch {
       // Ignore storage access errors
     } finally {
@@ -121,6 +174,9 @@ export default function GrassrootsPage() {
       window.localStorage.setItem("grassroots_villageFilter", villageFilter);
       window.localStorage.setItem("grassroots_orgFilter", orgFilter);
       window.localStorage.setItem("grassroots_statusFilter", statusFilter);
+      window.localStorage.setItem("grassroots_periodFilter", periodFilter);
+      window.localStorage.setItem("grassroots_customFrom", customFrom);
+      window.localStorage.setItem("grassroots_customTo", customTo);
     } catch {
       // Ignore storage access errors
     }
@@ -131,6 +187,9 @@ export default function GrassrootsPage() {
     villageFilter,
     orgFilter,
     statusFilter,
+    periodFilter,
+    customFrom,
+    customTo,
   ]);
   const [search, setSearch] = useState("");
 
@@ -217,8 +276,15 @@ export default function GrassrootsPage() {
   const isDeputy = me?.role === "DEPUTY";
   const canManageAccounts = isExecutive || isDeputy;
 
+  const isCustomRangeInvalid =
+    periodFilter === "custom" &&
+    Boolean(customFrom && customTo && customFrom > customTo);
+
   const fetchTasks = useCallback(async () => {
     if (!me) return;
+    if (periodFilter === "custom") {
+      if (!customFrom || !customTo || customFrom > customTo) return;
+    }
     setLoadingTasks(true);
     setTasksError(null);
     try {
@@ -231,6 +297,13 @@ export default function GrassrootsPage() {
         if (orgFilter !== "ALL") params.set("orgCode", orgFilter);
       }
       if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (periodFilter !== "all") {
+        params.set("period", periodFilter);
+        if (periodFilter === "custom") {
+          params.set("from", customFrom);
+          params.set("to", customTo);
+        }
+      }
 
       const res = await fetch(`/api/grassroots/tasks?${params.toString()}`, {
         cache: "no-store",
@@ -250,7 +323,17 @@ export default function GrassrootsPage() {
     } finally {
       setLoadingTasks(false);
     }
-  }, [me, isVillageRep, villageScope, villageFilter, orgFilter, statusFilter]);
+  }, [
+    me,
+    isVillageRep,
+    villageScope,
+    villageFilter,
+    orgFilter,
+    statusFilter,
+    periodFilter,
+    customFrom,
+    customTo,
+  ]);
 
   useEffect(() => {
     if (me && (isVillageRep || agencyTab === "tasks")) {
@@ -507,7 +590,11 @@ export default function GrassrootsPage() {
         <>
           {/* Filters */}
           <div className="space-y-3 rounded-xl border border-stone-200 bg-surface-card p-3 sm:p-3.5">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
+                isVillageRep ? "" : "lg:grid-cols-4"
+              }`}
+            >
               <div className="relative">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400"
@@ -522,6 +609,27 @@ export default function GrassrootsPage() {
                   className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-warm pl-9 pr-3 text-xs text-stone-900 placeholder:text-stone-400 focus:border-accent focus:outline-none sm:min-h-[40px]"
                 />
               </div>
+
+              <select
+                aria-label="Lọc theo thời gian"
+                value={periodFilter}
+                onChange={(e) => {
+                  const next = e.target.value as TaskPeriodFilter;
+                  setPeriodFilter(next);
+                  if (next === "custom") {
+                    const today = getTodayVietnamDateInput();
+                    if (!customFrom) setCustomFrom(today);
+                    if (!customTo) setCustomTo(today);
+                  }
+                }}
+                className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-800 focus:border-accent focus:outline-none sm:min-h-[40px]"
+              >
+                {PERIOD_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
 
               {!isVillageRep ? (
                 <>
@@ -555,6 +663,48 @@ export default function GrassrootsPage() {
                 </>
               ) : null}
             </div>
+
+            {periodFilter === "custom" ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-stone-200 bg-surface-warm p-2.5 sm:flex-row sm:items-center sm:gap-3">
+                <div className="flex flex-1 items-center gap-2">
+                  <label
+                    htmlFor="grassroots-custom-from"
+                    className="shrink-0 text-xs font-semibold text-stone-700"
+                  >
+                    Từ ngày
+                  </label>
+                  <input
+                    id="grassroots-custom-from"
+                    type="date"
+                    value={customFrom}
+                    max={customTo || undefined}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                    className="min-h-[40px] w-full rounded-lg border border-stone-300 bg-surface-card px-2.5 text-xs font-medium text-stone-900 focus:border-accent focus:outline-none sm:min-h-[36px]"
+                  />
+                </div>
+                <div className="flex flex-1 items-center gap-2">
+                  <label
+                    htmlFor="grassroots-custom-to"
+                    className="shrink-0 text-xs font-semibold text-stone-700"
+                  >
+                    Đến ngày
+                  </label>
+                  <input
+                    id="grassroots-custom-to"
+                    type="date"
+                    value={customTo}
+                    min={customFrom || undefined}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                    className="min-h-[40px] w-full rounded-lg border border-stone-300 bg-surface-card px-2.5 text-xs font-medium text-stone-900 focus:border-accent focus:outline-none sm:min-h-[36px]"
+                  />
+                </div>
+                {isCustomRangeInvalid ? (
+                  <p className="text-[11px] font-semibold text-accent">
+                    Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 sm:flex-wrap sm:pb-0">
               {STATUS_FILTER_OPTIONS.map((st) => (

@@ -167,7 +167,7 @@ function toVnDayEnd(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 }
 
-function computeVnRange(
+export function computeVnRange(
   period: PublicDashboardPeriod,
   fromRaw?: string,
   toRaw?: string,
