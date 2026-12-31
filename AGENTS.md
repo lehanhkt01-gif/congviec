@@ -60,3 +60,14 @@
   - ESLint (`node ./node_modules/eslint/bin/eslint.js ... --max-warnings=0`): `exit code 0` (0 errors, 0 warnings).
   - Vitest (`node ./node_modules/vitest/vitest.mjs run`): **9/9 files, 59/59 tests PASS** (bao gồm `tests/grassroots-social-rbac.test.ts` 13/13 tests và `tests/staff-management-rbac.test.ts` 14/14 tests).
   - Next.js standalone build (`NEXT_TELEMETRY_DISABLED=1`): Biên dịch toàn bộ route (`/dashboard`, `/grassroots`, `/login`, `/reports`, `/staff`, `/tasks`, `/tasks/new`, `/api/**`) và xuất `.next/standalone/server.js` + `.next/BUILD_ID` thành công (trên Windows sandbox tiến trình con không tự thoát sau khi in bảng route).
+
+---
+
+## Trạng thái bổ sung Dashboard Công khai 20 thôn, buôn (`/cong-khai` — 2026-12-31)
+
+- **API Công khai Zero-Leak:** `src/lib/grassroots/public-dashboard.ts`, `src/app/api/public/grassroots-dashboard/route.ts` (`GET` không cần đăng nhập, chỉ đọc `taskLayer = GRASSROOTS_VILLAGE` theo UTC+7, lọc sạch 100% PII & dữ liệu cơ quan xã, gắn `Cache-Control: public, s-maxage=30, stale-while-revalidate=60`, chặn method khác trả `405`).
+- **Giao diện Công khai Mobile-First (`/cong-khai`):** `src/app/cong-khai/page.tsx`, `src/components/public/GrassrootsPublicDashboard.tsx`, `src/components/public/VillageDetailDrawer.tsx` (06 kỳ `Ngày / Tuần / Tháng / Quý / Năm / Tùy chọn`, 02 chế độ `Theo 20 Thôn, Buôn` & `Theo 05 Tổ chức`, gắn nút dẫn nhanh tại `/login` và `DashboardShell.tsx`).
+- **Kiểm định (2026-12-31):**
+  - `node ./node_modules/typescript/bin/tsc --noEmit`: `exit code 0`.
+  - `node ./node_modules/eslint/bin/eslint.js ... --max-warnings=0`: `exit code 0`.
+  - `node ./node_modules/vitest/vitest.mjs run tests/public-grassroots-dashboard.test.ts --pool=forks --no-file-parallelism`: **1/1 file, 4/4 tests PASS**.

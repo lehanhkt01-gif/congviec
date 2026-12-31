@@ -2,12 +2,14 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import {
   AlertCircle,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Lock,
   Mail,
@@ -550,6 +552,16 @@ export default function LoginPage() {
             </Button>
           </form>
         )}
+
+        <div className="mt-5 border-t border-stone-200 pt-4">
+          <Link
+            href="/cong-khai"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-stone-300 bg-surface-warm px-4 py-2 text-sm font-semibold text-stone-800 transition-colors hover:border-accent/40 hover:bg-surface-muted hover:text-accent active:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+          >
+            <Globe className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            <span>Xem bảng công khai 20 thôn, buôn</span>
+          </Link>
+        </div>
       </div>
 
       <p className="mt-6 text-center text-[11px] text-stone-500">

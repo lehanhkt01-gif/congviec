@@ -9,6 +9,7 @@ import {
   BarChart3,
   ClipboardList,
   FileSpreadsheet,
+  Globe,
   LogOut,
   MapPin,
   Plus,
@@ -242,6 +243,15 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
           {/* User Info & Sign Out */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Link
+              href="/cong-khai"
+              title="Xem bảng công khai 20 thôn, buôn"
+              aria-label="Xem bảng công khai 20 thôn, buôn"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-surface-card px-2 text-xs font-semibold text-stone-700 transition-colors hover:border-accent/40 hover:bg-surface-muted hover:text-accent active:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:min-h-[38px] md:min-w-[38px] lg:px-3"
+            >
+              <Globe className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <span className="hidden lg:inline">Công khai</span>
+            </Link>
             {loadingUser ? (
               <div className="h-9 w-24 animate-pulse rounded-lg bg-stone-200" />
             ) : user ? (
