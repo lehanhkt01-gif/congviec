@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Camera, Send } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Camera, ChevronDown, Send } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import {
@@ -32,19 +32,34 @@ export function GrassrootsTaskModal({
   onCreated,
   currentUser,
 }: GrassrootsTaskModalProps) {
-  const isVillageRep = (currentUser?.role as string | undefined) === "VILLAGE_REP";
+  const isVillageRep =
+    (currentUser?.role as string | undefined) === "VILLAGE_REP";
   const isBanCtmtRep = isVillageRep && currentUser?.orgCode === "BAN_CTMT";
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [reportSummary, setReportSummary] = useState("");
   const [scheduledDate, setScheduledDate] = useState(getTodayVietnamDateInput);
+  const [noDeadline, setNoDeadline] = useState(false);
+
+  // Single selectors for VILLAGE_REP
   const [villageCode, setVillageCode] = useState(
     currentUser?.villageCode || "THON_1"
   );
   const [orgCode, setOrgCode] = useState(currentUser?.orgCode || "BAN_CTMT");
-  const [attachments, setAttachments] = useState<UploadedEvidence[]>([]);
 
+  // Multi-selectors for Commune Agency Staff (EXECUTIVE / DEPUTY / STAFF)
+  const [selectedVillages, setSelectedVillages] = useState<string[]>([
+    "THON_1",
+  ]);
+  const [selectedOrgs, setSelectedOrgs] = useState<string[]>(["BAN_CTMT"]);
+  const [villageMenuOpen, setVillageMenuOpen] = useState(false);
+  const [orgMenuOpen, setOrgMenuOpen] = useState(false);
+
+  const villageDropdownRef = useRef<HTMLDivElement | null>(null);
+  const orgDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const [attachments, setAttachments] = useState<UploadedEvidence[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,16 +69,98 @@ export function GrassrootsTaskModal({
     setDescription("");
     setReportSummary("");
     setScheduledDate(getTodayVietnamDateInput());
-    setVillageCode(currentUser?.villageCode || "THON_1");
-    setOrgCode(
+    setNoDeadline(false);
+    setVillageMenuOpen(false);
+    setOrgMenuOpen(false);
+
+    const defaultOrg =
       currentUser?.orgCode &&
-        GRASSROOTS_ORGS.some((o) => o.code === currentUser.orgCode)
+      GRASSROOTS_ORGS.some((o) => o.code === currentUser.orgCode)
         ? currentUser.orgCode
-        : "BAN_CTMT"
-    );
+        : "BAN_CTMT";
+
+    setVillageCode(currentUser?.villageCode || "THON_1");
+    setOrgCode(defaultOrg);
+    setSelectedVillages([EA_SUP_VILLAGES[0]?.code ?? "THON_1"]);
+    setSelectedOrgs([defaultOrg]);
     setAttachments([]);
     setError(null);
   }, [open, currentUser]);
+
+  useEffect(() => {
+    if (!villageMenuOpen && !orgMenuOpen) return;
+    function handleOutside(e: MouseEvent) {
+      const target = e.target as Node;
+      if (
+        villageMenuOpen &&
+        villageDropdownRef.current &&
+        !villageDropdownRef.current.contains(target)
+      ) {
+        setVillageMenuOpen(false);
+      }
+      if (
+        orgMenuOpen &&
+        orgDropdownRef.current &&
+        !orgDropdownRef.current.contains(target)
+      ) {
+        setOrgMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [villageMenuOpen, orgMenuOpen]);
+
+  function toggleVillage(code: string) {
+    setSelectedVillages((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  }
+
+  function toggleAllVillages() {
+    if (selectedVillages.length === EA_SUP_VILLAGES.length) {
+      setSelectedVillages([]);
+    } else {
+      setSelectedVillages(EA_SUP_VILLAGES.map((v) => v.code));
+    }
+  }
+
+  function toggleOrg(code: string) {
+    setSelectedOrgs((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  }
+
+  function toggleAllOrgs() {
+    if (selectedOrgs.length === GRASSROOTS_ORGS.length) {
+      setSelectedOrgs([]);
+    } else {
+      setSelectedOrgs(GRASSROOTS_ORGS.map((o) => o.code));
+    }
+  }
+
+  function getSelectedVillagesSummary(): string {
+    if (selectedVillages.length === 0) return "Chọn thôn / buôn...";
+    if (selectedVillages.length === EA_SUP_VILLAGES.length) {
+      return `Tất cả ${EA_SUP_VILLAGES.length} thôn, buôn`;
+    }
+    const names = EA_SUP_VILLAGES.filter((v) =>
+      selectedVillages.includes(v.code)
+    ).map((v) => v.name);
+    if (names.length <= 2) return names.join(", ");
+    return `${names.slice(0, 2).join(", ")} (+${names.length - 2})`;
+  }
+
+  function getSelectedOrgsSummary(): string {
+    if (selectedOrgs.length === 0) return "Chọn khối đoàn thể...";
+    if (selectedOrgs.length === GRASSROOTS_ORGS.length) {
+      return `Tất cả 0${GRASSROOTS_ORGS.length} khối đoàn thể`;
+    }
+    const labels = GRASSROOTS_ORGS.filter((o) =>
+      selectedOrgs.includes(o.code)
+    ).map((o) => o.shortLabel);
+    if (labels.length <= 2) return labels.join(", ");
+    return `${labels.slice(0, 2).join(", ")} (+${labels.length - 2})`;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -72,43 +169,70 @@ export function GrassrootsTaskModal({
       return;
     }
 
+    if (!isVillageRep) {
+      if (selectedVillages.length === 0) {
+        setError("Vui lòng chọn ít nhất 01 thôn/buôn để giao việc.");
+        return;
+      }
+      if (selectedOrgs.length === 0) {
+        setError("Vui lòng chọn ít nhất 01 khối đoàn thể để giao việc.");
+        return;
+      }
+    }
+
     setSubmitting(true);
     setError(null);
     try {
+      const payload = isVillageRep
+        ? {
+            title: title.trim(),
+            description: description.trim() || title.trim(),
+            reportSummary: reportSummary.trim() || undefined,
+            scheduledDate,
+            hasDeadline: true,
+            villageCode: currentUser?.villageCode ?? villageCode,
+            orgCode: isBanCtmtRep
+              ? orgCode
+              : currentUser?.orgCode ?? orgCode,
+            reportAttachments: attachments.map((a) => ({
+              fileName: a.fileName,
+              fileUrl: a.fileUrl,
+              size: a.size,
+              isImage: a.isImage,
+            })),
+          }
+        : {
+            title: title.trim(),
+            description: description.trim() || title.trim(),
+            reportSummary: reportSummary.trim() || undefined,
+            dueDate: noDeadline ? undefined : scheduledDate,
+            scheduledDate: noDeadline ? undefined : scheduledDate,
+            hasDeadline: !noDeadline,
+            villageCodes: selectedVillages,
+            orgCodes: selectedOrgs,
+            reportAttachments: attachments.map((a) => ({
+              fileName: a.fileName,
+              fileUrl: a.fileUrl,
+              size: a.size,
+              isImage: a.isImage,
+            })),
+          };
+
       const res = await fetch("/api/grassroots/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim() || title.trim(),
-          reportSummary: reportSummary.trim() || undefined,
-          scheduledDate,
-          villageCode: isVillageRep
-            ? currentUser?.villageCode ?? villageCode
-            : villageCode,
-          orgCode: isVillageRep
-            ? isBanCtmtRep
-              ? orgCode
-              : currentUser?.orgCode ?? orgCode
-            : orgCode,
-          reportAttachments: attachments.map((a) => ({
-            fileName: a.fileName,
-            fileUrl: a.fileUrl,
-            size: a.size,
-            isImage: a.isImage,
-          })),
-        }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.error ?? "Không thể gửi báo cáo cơ sở.");
+        throw new Error(data?.error ?? "Không thể gửi công việc cơ sở.");
       }
 
       onCreated();
       onClose();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Lỗi kết nối khi gửi báo cáo."
+        err instanceof Error ? err.message : "Lỗi kết nối khi gửi dữ liệu."
       );
     } finally {
       setSubmitting(false);
@@ -126,11 +250,15 @@ export function GrassrootsTaskModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Đăng ký việc / Gửi báo cáo cơ sở"
+      title={
+        isVillageRep
+          ? "Đăng ký việc / Gửi báo cáo cơ sở"
+          : "Giao việc cho Cơ sở (20 thôn, buôn)"
+      }
       subtitle={
         isVillageRep
           ? `${fixedVillageLabel} · ${fixedOrgLabel}`
-          : "Ghi nhận hoạt động tại 20 thôn, buôn xã Ea Súp"
+          : "Chọn một hoặc nhiều thôn/buôn và khối đoàn thể cần giao việc"
       }
       maxWidthClass="max-w-xl"
     >
@@ -179,37 +307,126 @@ export function GrassrootsTaskModal({
           )
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
+            {/* Multi-select Villages */}
+            <div ref={villageDropdownRef} className="relative">
               <label className="mb-1 block text-xs font-bold text-stone-800">
-                Thôn / Buôn
+                Thôn / Buôn ({selectedVillages.length}/20)
               </label>
-              <select
-                value={villageCode}
-                onChange={(e) => setVillageCode(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-900 focus:border-accent focus:outline-none"
+              <button
+                type="button"
+                onClick={() => {
+                  setVillageMenuOpen((p) => !p);
+                  setOrgMenuOpen(false);
+                }}
+                aria-expanded={villageMenuOpen}
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-surface-card px-3 text-left text-xs font-semibold text-stone-900 hover:border-stone-400 focus:border-accent focus:outline-none"
               >
-                {EA_SUP_VILLAGES.map((v) => (
-                  <option key={v.code} value={v.code}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
+                <span className="truncate">{getSelectedVillagesSummary()}</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${
+                    villageMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {villageMenuOpen ? (
+                <div className="absolute left-0 right-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-xl border border-stone-200 bg-surface-card p-2 shadow-xl">
+                  <label className="mb-1.5 flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border-b border-stone-100 px-2 py-1.5 text-xs font-bold text-accent hover:bg-surface-warm">
+                    <input
+                      type="checkbox"
+                      checked={
+                        selectedVillages.length === EA_SUP_VILLAGES.length
+                      }
+                      onChange={toggleAllVillages}
+                      className="h-4 w-4 shrink-0 accent-accent"
+                    />
+                    <span>Chọn tất cả 20 thôn, buôn</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-1">
+                    {EA_SUP_VILLAGES.map((v) => {
+                      const checked = selectedVillages.includes(v.code);
+                      return (
+                        <label
+                          key={v.code}
+                          className={`flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                            checked
+                              ? "bg-accent-soft/60 font-semibold text-stone-900"
+                              : "text-stone-700 hover:bg-surface-warm"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleVillage(v.code)}
+                            className="h-3.5 w-3.5 shrink-0 accent-accent"
+                          />
+                          <span className="truncate">{v.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </div>
-            <div>
+
+            {/* Multi-select Grassroots Orgs */}
+            <div ref={orgDropdownRef} className="relative">
               <label className="mb-1 block text-xs font-bold text-stone-800">
-                Khối đoàn thể
+                Khối đoàn thể ({selectedOrgs.length}/5)
               </label>
-              <select
-                value={orgCode}
-                onChange={(e) => setOrgCode(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-900 focus:border-accent focus:outline-none"
+              <button
+                type="button"
+                onClick={() => {
+                  setOrgMenuOpen((p) => !p);
+                  setVillageMenuOpen(false);
+                }}
+                aria-expanded={orgMenuOpen}
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-surface-card px-3 text-left text-xs font-semibold text-stone-900 hover:border-stone-400 focus:border-accent focus:outline-none"
               >
-                {GRASSROOTS_ORGS.map((o) => (
-                  <option key={o.code} value={o.code}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+                <span className="truncate">{getSelectedOrgsSummary()}</span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-stone-500 transition-transform ${
+                    orgMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {orgMenuOpen ? (
+                <div className="absolute left-0 right-0 top-full z-40 mt-1 rounded-xl border border-stone-200 bg-surface-card p-2 shadow-xl">
+                  <label className="mb-1.5 flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border-b border-stone-100 px-2 py-1.5 text-xs font-bold text-accent hover:bg-surface-warm">
+                    <input
+                      type="checkbox"
+                      checked={selectedOrgs.length === GRASSROOTS_ORGS.length}
+                      onChange={toggleAllOrgs}
+                      className="h-4 w-4 shrink-0 accent-accent"
+                    />
+                    <span>Chọn tất cả 05 khối đoàn thể</span>
+                  </label>
+                  <div className="space-y-1">
+                    {GRASSROOTS_ORGS.map((o) => {
+                      const checked = selectedOrgs.includes(o.code);
+                      return (
+                        <label
+                          key={o.code}
+                          className={`flex min-h-[36px] cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                            checked
+                              ? "bg-accent-soft/60 font-semibold text-stone-900"
+                              : "text-stone-700 hover:bg-surface-warm"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleOrg(o.code)}
+                            className="h-4 w-4 shrink-0 accent-accent"
+                          />
+                          <span className="truncate">{o.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         )}
@@ -219,7 +436,9 @@ export function GrassrootsTaskModal({
             htmlFor="gr-title"
             className="mb-1 block text-xs font-bold text-stone-800"
           >
-            Tên công việc / Nội dung báo cáo{" "}
+            {isVillageRep
+              ? "Tên công việc / Nội dung báo cáo"
+              : "Tên công việc / Nội dung giao"}{" "}
             <span className="text-accent">*</span>
           </label>
           <input
@@ -233,23 +452,65 @@ export function GrassrootsTaskModal({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="gr-date"
-              className="mb-1 block text-xs font-bold text-stone-800"
-            >
-              Ngày thực hiện
-            </label>
-            <input
-              id="gr-date"
-              type="date"
-              value={scheduledDate}
-              onChange={(e) => setScheduledDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-900 focus:border-accent focus:outline-none"
-            />
+        {isVillageRep ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="gr-date"
+                className="mb-1 block text-xs font-bold text-stone-800"
+              >
+                Ngày thực hiện
+              </label>
+              <input
+                id="gr-date"
+                type="date"
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+                className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-900 focus:border-accent focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="gr-due-date"
+                className="mb-1 block text-xs font-bold text-stone-800"
+              >
+                Hạn thực hiện
+              </label>
+              {noDeadline ? (
+                <div className="flex min-h-[44px] items-center rounded-lg border border-dashed border-stone-300 bg-surface-warm px-3 text-xs font-semibold text-stone-600">
+                  Không giới hạn hạn thực hiện
+                </div>
+              ) : (
+                <input
+                  id="gr-due-date"
+                  type="date"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="min-h-[44px] w-full rounded-lg border border-stone-300 bg-surface-card px-3 text-xs font-semibold text-stone-900 focus:border-accent focus:outline-none"
+                />
+              )}
+            </div>
+
+            <label
+              className={`flex min-h-[44px] cursor-pointer select-none items-center gap-2 rounded-lg border px-3 text-xs font-bold transition-colors ${
+                noDeadline
+                  ? "border-accent bg-accent-soft/60 text-accent"
+                  : "border-stone-300 bg-surface-warm text-stone-800 hover:bg-surface-muted"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={noDeadline}
+                onChange={(e) => setNoDeadline(e.target.checked)}
+                className="h-4 w-4 shrink-0 accent-accent"
+              />
+              <span>Không có hạn thực hiện</span>
+            </label>
+          </div>
+        )}
 
         <div>
           <label
@@ -323,7 +584,7 @@ export function GrassrootsTaskModal({
             icon={<Send className="h-4 w-4" />}
             className="min-h-[44px] w-full sm:w-auto"
           >
-            Gửi báo cáo cơ sở
+            Gửi
           </Button>
         </div>
       </form>

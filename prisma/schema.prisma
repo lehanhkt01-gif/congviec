@@ -153,6 +153,8 @@ model Task {
   taskLayer          AccountLayer            @default(COMMUNE_AGENCY)
   villageCode        String?
   villageName        String?
+  grassrootsOrgCode  String?
+  hasDeadline        Boolean                 @default(true)
   grassrootsStatus   GrassrootsReportStatus?
   reportSummary      String?                 @db.Text
   reportAttachments  Json?

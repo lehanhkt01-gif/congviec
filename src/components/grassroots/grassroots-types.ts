@@ -36,6 +36,7 @@ export interface GrassrootsTaskItem {
   villageCode?: string | null;
   villageName?: string | null;
   orgCode?: string | null;
+  hasDeadline?: boolean;
   grassrootsStatus?: GrassrootsReportStatus | null;
   reportSummary?: string | null;
   reportAttachments?: UploadedEvidence[] | null;

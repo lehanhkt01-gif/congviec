@@ -452,6 +452,7 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
                   { villageCode: "THON_1" },
                   {
                     OR: [
+                      { grassrootsOrgCode: "HOI_NONG_DAN" },
                       { assignee: { orgCode: "HOI_NONG_DAN" } },
                       { creator: { orgCode: "HOI_NONG_DAN" } },
                     ],

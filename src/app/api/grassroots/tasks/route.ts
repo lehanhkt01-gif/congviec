@@ -107,6 +107,7 @@ export async function GET(req: NextRequest) {
           user.orgCode
             ? {
                 OR: [
+                  { grassrootsOrgCode: user.orgCode },
                   { assignee: { orgCode: user.orgCode } },
                   { creator: { orgCode: user.orgCode } },
                 ],
@@ -114,14 +115,6 @@ export async function GET(req: NextRequest) {
             : { id: "__none__" }
         );
       }
-    } else if (user.role === Role.STAFF) {
-      filters.push({
-        OR: [
-          { assigneeId: user.id },
-          { creatorId: user.id },
-          { approverId: user.id },
-        ],
-      });
     }
 
     if (villageCodeParam && isValidVillageCode(villageCodeParam)) {
@@ -131,6 +124,7 @@ export async function GET(req: NextRequest) {
     if (orgCodeParam && isValidGrassrootsOrgCode(orgCodeParam)) {
       filters.push({
         OR: [
+          { grassrootsOrgCode: orgCodeParam },
           { assignee: { orgCode: orgCodeParam } },
           { creator: { orgCode: orgCodeParam } },
         ],
@@ -218,7 +212,15 @@ export async function GET(req: NextRequest) {
         taskLayer: t.taskLayer,
         villageCode: t.villageCode,
         villageName: t.villageName,
-        orgCode: t.creator?.orgCode ?? t.assignee?.orgCode ?? null,
+        hasDeadline: t.hasDeadline,
+        orgCode:
+          t.grassrootsOrgCode ??
+          (isValidGrassrootsOrgCode(t.assignee?.orgCode)
+            ? t.assignee?.orgCode
+            : null) ??
+          (isValidGrassrootsOrgCode(t.creator?.orgCode)
+            ? t.creator?.orgCode
+            : null),
         grassrootsStatus: t.grassrootsStatus,
         reportSummary: t.reportSummary,
         reportAttachments: t.reportAttachments,
@@ -280,55 +282,88 @@ export async function POST(req: NextRequest) {
         ? body.reportSummary.trim()
         : null;
 
-    const requestedVillageCode =
-      user.role === Role.VILLAGE_REP
-        ? user.villageCode ?? ""
-        : typeof body.villageCode === "string" && body.villageCode.trim()
-        ? body.villageCode.trim().toUpperCase()
-        : user.villageCode ?? "";
+    const isRep = isGrassrootsAccount(user);
 
-    let villageCode: string | null = null;
-    let villageName: string | null = null;
-    if (requestedVillageCode) {
-      if (!isValidVillageCode(requestedVillageCode)) {
+    // Resolve target villageCodes (1..20)
+    const rawVillageArray: string[] = Array.isArray(body.villageCodes)
+      ? body.villageCodes
+          .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+          .map((v) => v.trim().toUpperCase())
+      : typeof body.villageCode === "string" && body.villageCode.trim()
+        ? [body.villageCode.trim().toUpperCase()]
+        : user.villageCode
+          ? [user.villageCode.trim().toUpperCase()]
+          : [];
+
+    const targetVillages = isRep
+      ? user.villageCode
+        ? [user.villageCode.trim().toUpperCase()]
+        : []
+      : Array.from(new Set(rawVillageArray));
+
+    if (targetVillages.length === 0) {
+      return NextResponse.json(
+        { error: "Vui lòng chọn ít nhất 01 thôn/buôn." },
+        { status: 400 }
+      );
+    }
+
+    for (const vCode of targetVillages) {
+      if (!isValidVillageCode(vCode)) {
         return NextResponse.json(
-          { error: "Mã thôn/buôn (villageCode) không hợp lệ." },
+          { error: `Mã thôn/buôn (${vCode}) không hợp lệ.` },
           { status: 400 }
         );
       }
-      villageCode = requestedVillageCode;
-      villageName = VILLAGE_MAP[requestedVillageCode].name;
     }
 
-    const rawBodyOrgCode =
-      typeof body.orgCode === "string" && body.orgCode.trim()
-        ? body.orgCode.trim().toUpperCase()
-        : user.orgCode;
+    // Resolve target orgCodes (1..5)
+    const rawOrgArray: string[] = Array.isArray(body.orgCodes)
+      ? body.orgCodes
+          .filter((o): o is string => typeof o === "string" && o.trim().length > 0)
+          .map((o) => o.trim().toUpperCase())
+      : typeof body.orgCode === "string" && body.orgCode.trim()
+        ? [body.orgCode.trim().toUpperCase()]
+        : user.orgCode
+          ? [user.orgCode.trim().toUpperCase()]
+          : [];
 
-    const requestedOrgCode =
-      user.role === Role.VILLAGE_REP && user.orgCode !== "BAN_CTMT"
+    const targetOrgs =
+      isRep && user.orgCode !== "BAN_CTMT"
         ? user.orgCode
-        : rawBodyOrgCode;
+          ? [user.orgCode.trim().toUpperCase()]
+          : []
+        : Array.from(new Set(rawOrgArray));
 
-    if (
-      requestedOrgCode &&
-      isGrassrootsAccount(user) &&
-      !isValidGrassrootsOrgCode(requestedOrgCode)
-    ) {
+    if (targetOrgs.length === 0) {
       return NextResponse.json(
-        { error: "Mã khối cơ sở (orgCode) không hợp lệ." },
+        { error: "Vui lòng chọn ít nhất 01 khối đoàn thể cơ sở." },
         { status: 400 }
       );
+    }
+
+    for (const oCode of targetOrgs) {
+      if (!isValidGrassrootsOrgCode(oCode)) {
+        return NextResponse.json(
+          { error: `Mã khối cơ sở (${oCode}) không hợp lệ.` },
+          { status: 400 }
+        );
+      }
     }
 
     const reportAttachments = Array.isArray(body.reportAttachments)
       ? (body.reportAttachments as Prisma.InputJsonValue)
       : undefined;
 
+    const hasDeadline = body.hasDeadline !== false;
+
     const now = new Date();
-    const scheduledDate = parseVnDate(body.scheduledDate, now);
+    const dateInput = body.dueDate ?? body.scheduledDate;
+    const scheduledDate = hasDeadline ? parseVnDate(dateInput, now) : parseVnDate(undefined, now);
     const startAt = buildVnDateTime(scheduledDate, body.startTime, 8, 0);
-    const dueAt = buildVnDateTime(scheduledDate, body.dueTime, 17, 0);
+    const dueAt = hasDeadline
+      ? buildVnDateTime(scheduledDate, body.dueTime, 17, 0)
+      : addDays(startAt, 3650);
     const safeDueAt =
       dueAt.getTime() > startAt.getTime()
         ? dueAt
@@ -339,81 +374,30 @@ export async function POST(req: NextRequest) {
     const yearStr = formatInTimeZone(now, VN_TIMEZONE, "yyyy");
     const randomSuffix = String(Math.floor(1000 + Math.random() * 9000));
     const timeTail = Date.now().toString().slice(-3);
-    const code = `CS-${yearStr}-${randomSuffix}-${timeTail}`;
+    const totalTargets = targetVillages.length * targetOrgs.length;
 
-    const created = await prisma.$transaction(async (tx) => {
-      let targetAssigneeId = user.id;
-      if (
-        villageCode &&
-        requestedOrgCode &&
-        requestedOrgCode !== user.orgCode
-      ) {
-        const matchedRep = await tx.user.findFirst({
-          where: {
-            role: Role.VILLAGE_REP,
-            accountLayer: AccountLayer.GRASSROOTS_VILLAGE,
-            villageCode,
-            orgCode: requestedOrgCode,
-            isActive: true,
-            deletedAt: null,
-          },
-          select: { id: true },
-        });
-        if (matchedRep) {
-          targetAssigneeId = matchedRep.id;
+    const createdList = await prisma.$transaction(async (tx) => {
+      const activeReps = await tx.user.findMany({
+        where: {
+          role: Role.VILLAGE_REP,
+          accountLayer: AccountLayer.GRASSROOTS_VILLAGE,
+          villageCode: { in: targetVillages },
+          orgCode: { in: targetOrgs },
+          isActive: true,
+          deletedAt: null,
+        },
+        select: { id: true, villageCode: true, orgCode: true },
+      });
+
+      const repByPair = new Map<string, string>();
+      for (const rep of activeReps) {
+        const key = `${rep.villageCode ?? ""}::${rep.orgCode}`;
+        if (!repByPair.has(key)) {
+          repByPair.set(key, rep.id);
         }
       }
 
-      const task = await tx.task.create({
-        data: {
-          code,
-          title,
-          description,
-          assigneeId: targetAssigneeId,
-          creatorId: user.id,
-          scheduledDate,
-          startAt,
-          dueAt: safeDueAt,
-          resultLockAt,
-          complexity: Complexity.NORMAL,
-          hourType: HourType.PRODUCT,
-          estimatedMinutes: 60,
-          status: TaskStatus.PENDING_REVIEW,
-          taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
-          villageCode,
-          villageName,
-          grassrootsStatus: GrassrootsReportStatus.SUBMITTED,
-          reportSummary,
-          ...(reportAttachments !== undefined ? { reportAttachments } : {}),
-        },
-        include: {
-          creator: {
-            select: {
-              id: true,
-              name: true,
-              position: true,
-              role: true,
-              orgCode: true,
-              villageCode: true,
-              villageName: true,
-            },
-          },
-          assignee: {
-            select: {
-              id: true,
-              name: true,
-              position: true,
-              role: true,
-              orgCode: true,
-              villageCode: true,
-              villageName: true,
-            },
-          },
-        },
-      });
-
-      // Notify EXECUTIVE and DEPUTY responsible for this orgCode
-      const recipients = await tx.user.findMany({
+      const communeRecipients = await tx.user.findMany({
         where: {
           id: { not: user.id },
           isActive: true,
@@ -421,74 +405,151 @@ export async function POST(req: NextRequest) {
           accountLayer: AccountLayer.COMMUNE_AGENCY,
           OR: [
             { role: Role.EXECUTIVE },
-            ...(requestedOrgCode
-              ? [{ role: Role.DEPUTY, orgCode: requestedOrgCode }]
-              : []),
+            { role: Role.DEPUTY, orgCode: { in: targetOrgs } },
           ],
         },
-        select: { id: true },
+        select: { id: true, role: true, orgCode: true },
       });
 
-      if (targetAssigneeId !== user.id) {
-        const locationLabel = villageName ? `${villageName} - ` : "";
-        await tx.notification.create({
-          data: {
-            recipientId: targetAssigneeId,
-            actorId: user.id,
-            type: NotificationType.NEW_TASK,
-            taskId: task.id,
-            title: "Công việc cơ sở mới được giao",
-            body: `${user.name} (${locationLabel}${requestedOrgCode}) đã tạo việc "${task.title}" (${task.code}).`,
-            linkUrl: `/grassroots?taskId=${task.id}`,
-          },
-        });
+      const tasksCreated = [];
+      const notificationsToCreate: Prisma.NotificationCreateManyInput[] = [];
+      let seq = 0;
+
+      for (const vCode of targetVillages) {
+        const vName = isValidVillageCode(vCode) ? VILLAGE_MAP[vCode].name : vCode;
+        for (const oCode of targetOrgs) {
+          seq += 1;
+          const code =
+            totalTargets === 1
+              ? `CS-${yearStr}-${randomSuffix}-${timeTail}`
+              : `CS-${yearStr}-${randomSuffix}-${timeTail}-${seq}`;
+          const targetAssigneeId = repByPair.get(`${vCode}::${oCode}`) ?? user.id;
+
+          const task = await tx.task.create({
+            data: {
+              code,
+              title,
+              description,
+              assigneeId: targetAssigneeId,
+              creatorId: user.id,
+              scheduledDate,
+              startAt,
+              dueAt: safeDueAt,
+              resultLockAt,
+              complexity: Complexity.NORMAL,
+              hourType: HourType.PRODUCT,
+              estimatedMinutes: 60,
+              status: TaskStatus.PENDING_REVIEW,
+              taskLayer: AccountLayer.GRASSROOTS_VILLAGE,
+              villageCode: vCode,
+              villageName: vName,
+              grassrootsOrgCode: oCode,
+              hasDeadline,
+              grassrootsStatus: GrassrootsReportStatus.SUBMITTED,
+              reportSummary,
+              ...(reportAttachments !== undefined ? { reportAttachments } : {}),
+            },
+            include: {
+              creator: {
+                select: {
+                  id: true,
+                  name: true,
+                  position: true,
+                  role: true,
+                  orgCode: true,
+                  villageCode: true,
+                  villageName: true,
+                },
+              },
+              assignee: {
+                select: {
+                  id: true,
+                  name: true,
+                  position: true,
+                  role: true,
+                  orgCode: true,
+                  villageCode: true,
+                  villageName: true,
+                },
+              },
+            },
+          });
+
+          tasksCreated.push(task);
+
+          if (targetAssigneeId !== user.id) {
+            notificationsToCreate.push({
+              recipientId: targetAssigneeId,
+              actorId: user.id,
+              type: NotificationType.NEW_TASK,
+              taskId: task.id,
+              title: isRep
+                ? "Công việc cơ sở mới tại thôn/buôn"
+                : "Nhiệm vụ mới từ Ủy ban MTTQ xã",
+              body: `${user.name} đã giao việc "${task.title}" cho ${vName} (${oCode}).`,
+              linkUrl: `/grassroots?taskId=${task.id}`,
+            });
+          }
+
+          if (isRep) {
+            for (const r of communeRecipients) {
+              if (r.role === Role.EXECUTIVE || r.orgCode === oCode) {
+                notificationsToCreate.push({
+                  recipientId: r.id,
+                  actorId: user.id,
+                  type: NotificationType.GRASSROOTS_REPORT,
+                  taskId: task.id,
+                  title: "Báo cáo cơ sở mới",
+                  body: `${user.name} (${vName} - ${oCode}) đã gửi "${task.title}" (${task.code}).`,
+                  linkUrl: `/grassroots?taskId=${task.id}`,
+                });
+              }
+            }
+          }
+        }
       }
 
-      if (recipients.length > 0) {
-        const locationLabel = villageName ? `${villageName} - ` : "";
+      if (notificationsToCreate.length > 0) {
         await tx.notification.createMany({
-          data: recipients.map((r) => ({
-            recipientId: r.id,
-            actorId: user.id,
-            type: NotificationType.GRASSROOTS_REPORT,
-            taskId: task.id,
-            title: "Báo cáo cơ sở mới",
-            body: `${user.name} (${locationLabel}${requestedOrgCode}) đã gửi "${task.title}" (${task.code}).`,
-            linkUrl: `/grassroots?taskId=${task.id}`,
-          })),
+          data: notificationsToCreate,
         });
       }
 
       await tx.auditLog.create({
         data: {
           actorId: user.id,
-          action: "CREATE_GRASSROOTS_TASK",
+          action: isRep ? "CREATE_GRASSROOTS_TASK" : "ASSIGN_GRASSROOTS_TASKS",
           entityType: "Task",
-          entityId: task.id,
+          entityId: tasksCreated[0].id,
           details: {
-            code: task.code,
-            villageCode,
-            orgCode: requestedOrgCode,
+            count: tasksCreated.length,
+            villageCodes: targetVillages,
+            orgCodes: targetOrgs,
+            hasDeadline,
             grassrootsStatus: GrassrootsReportStatus.SUBMITTED,
           },
           ipAddress: getClientIp(req),
         },
       });
 
-      return task;
+      return tasksCreated;
     });
+
+    const formattedTasks = createdList.map((t) => ({
+      ...t,
+      orgCode: t.grassrootsOrgCode ?? t.creator?.orgCode ?? null,
+      author: t.creator,
+      reviewer: null,
+      reactionCount: 0,
+      likedByMe: false,
+      commentCount: 0,
+    }));
 
     return NextResponse.json(
       {
-        task: {
-          ...created,
-          orgCode: created.creator?.orgCode ?? requestedOrgCode ?? null,
-          author: created.creator,
-          reviewer: null,
-          reactionCount: 0,
-          likedByMe: false,
-          commentCount: 0,
-        },
+        task: formattedTasks[0],
+        tasks: formattedTasks,
+        createdCount: formattedTasks.length,
       },
       { status: 201 }
     );

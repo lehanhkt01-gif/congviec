@@ -91,6 +91,7 @@ export async function GET(req: NextRequest) {
       ...(targetOrgCode
         ? {
             OR: [
+              { grassrootsOrgCode: targetOrgCode },
               { assignee: { orgCode: targetOrgCode } },
               { creator: { orgCode: targetOrgCode } },
             ],
@@ -168,7 +169,11 @@ export async function GET(req: NextRequest) {
         title: t.title,
         description: t.description,
         reportSummary: t.reportSummary,
-        orgCode: t.assignee?.orgCode ?? t.creator?.orgCode ?? "BAN_CTMT",
+        orgCode:
+          t.grassrootsOrgCode ??
+          t.assignee?.orgCode ??
+          t.creator?.orgCode ??
+          "BAN_CTMT",
         villageCode: t.villageCode,
         villageName: t.villageName,
         grassrootsStatus: t.grassrootsStatus,

@@ -68,6 +68,7 @@ export function buildGrassrootsTwoAxisWhere(
   if (user.orgCode) {
     branches.push({
       OR: [
+        { grassrootsOrgCode: user.orgCode },
         { assignee: { orgCode: user.orgCode } },
         { creator: { orgCode: user.orgCode } },
       ],

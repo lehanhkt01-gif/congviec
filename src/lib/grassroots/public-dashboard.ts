@@ -323,7 +323,11 @@ function buildGrassrootsWhere(
 
   if (orgCode) {
     filters.push({
-      OR: [{ assignee: { orgCode } }, { creator: { orgCode } }],
+      OR: [
+        { grassrootsOrgCode: orgCode },
+        { assignee: { orgCode } },
+        { creator: { orgCode } },
+      ],
     });
   }
 
@@ -375,6 +379,7 @@ export async function getPublicGrassrootsDashboard(
         title: true,
         villageCode: true,
         villageName: true,
+        grassrootsOrgCode: true,
         grassrootsStatus: true,
         scheduledDate: true,
         createdAt: true,
@@ -470,12 +475,14 @@ export async function getPublicGrassrootsDashboard(
     byStatus[status] += 1;
 
     const resolvedOrgCode: GrassrootsOrgCode | null = isValidGrassrootsOrgCode(
-      task.assignee?.orgCode
+      task.grassrootsOrgCode
     )
-      ? task.assignee.orgCode
-      : isValidGrassrootsOrgCode(task.creator?.orgCode)
-        ? task.creator.orgCode
-        : null;
+      ? task.grassrootsOrgCode
+      : isValidGrassrootsOrgCode(task.assignee?.orgCode)
+        ? task.assignee.orgCode
+        : isValidGrassrootsOrgCode(task.creator?.orgCode)
+          ? task.creator.orgCode
+          : null;
 
     const resolvedVillageCode: VillageCode | null = isValidVillageCode(
       task.villageCode

@@ -370,7 +370,7 @@ export default function GrassrootsPage() {
               icon={<Plus className="h-3.5 w-3.5 shrink-0" />}
               className="min-h-[42px] w-full px-2.5 text-xs sm:w-auto sm:px-3.5"
             >
-              Công việc/Báo cáo
+              {isVillageRep ? "Công việc/Báo cáo" : "Giao việc"}
             </Button>
           </div>
         ) : null}
@@ -553,7 +553,7 @@ export default function GrassrootsPage() {
                   onClick={() => setCreateOpen(true)}
                   icon={<Plus className="h-3.5 w-3.5" />}
                 >
-                  Đăng ký việc / Gửi báo cáo
+                  {isVillageRep ? "Công việc/Báo cáo" : "Giao việc"}
                 </Button>
               ) : null
             }
@@ -635,6 +635,16 @@ export default function GrassrootsPage() {
                       <span>
                         Ngày gửi: {formatVietnamDateTime(task.createdAt)}
                       </span>
+                      {task.hasDeadline === false ? (
+                        <span>
+                          Hạn thực hiện:{" "}
+                          <strong className="text-stone-900">Không có hạn</strong>
+                        </span>
+                      ) : task.dueAt ? (
+                        <span>
+                          Hạn thực hiện: {formatVietnamDateTime(task.dueAt)}
+                        </span>
+                      ) : null}
                       {task.reviewer ? (
                         <span>
                           Xử lý bởi:{" "}

@@ -22,6 +22,7 @@ export interface GuardTask {
   approverId?: string | null;
   taskLayer?: AccountLayer | null;
   villageCode?: string | null;
+  grassrootsOrgCode?: string | null;
   orgCode?: string | null;
   assigneeOrgCode?: string | null;
   assignee?: { orgCode?: string | null } | null;
@@ -60,6 +61,7 @@ export function isGrassrootsAccount(
 
 function resolveTaskOrgCode(task: GuardTask): string | null {
   return (
+    task.grassrootsOrgCode ??
     task.orgCode ??
     task.assigneeOrgCode ??
     task.assignee?.orgCode ??
@@ -114,6 +116,13 @@ export function canViewTask(user: GuardUser, task: GuardTask): boolean {
     user.role === Role.EXECUTIVE ||
     user.role === Role.DEPUTY ||
     user.role === Role.GUEST
+  ) {
+    return true;
+  }
+
+  if (
+    user.role === Role.STAFF &&
+    task.taskLayer === AccountLayer.GRASSROOTS_VILLAGE
   ) {
     return true;
   }
