@@ -440,7 +440,13 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
             role: Role.STAFF,
             accountLayer: AccountLayer.COMMUNE_AGENCY,
             orgCode: "MTTQ",
-            permissions: { canViewAll: true },
+            permissions: {
+              scope: "ALL",
+              canApprove: false,
+              canExportReport: false,
+              canAssignAll: false,
+              canViewAll: true,
+            },
           },
           communeTask
         )

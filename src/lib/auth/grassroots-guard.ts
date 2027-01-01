@@ -5,7 +5,7 @@ import {
   GrassrootsOrgCode,
   isValidGrassrootsOrgCode,
 } from "@/lib/constants/villages";
-import { RbacError } from "@/lib/rbac";
+import { DeputyPermissions, RbacError } from "@/lib/rbac";
 
 export interface GuardUser {
   id: string;
@@ -13,11 +13,7 @@ export interface GuardUser {
   accountLayer?: AccountLayer | null;
   orgCode?: string | null;
   villageCode?: string | null;
-  permissions?: {
-    scope?: "ORG" | "ALL";
-    canViewAll?: boolean;
-    [key: string]: unknown;
-  } | null;
+  permissions?: DeputyPermissions | null;
 }
 
 export interface GuardTask {
