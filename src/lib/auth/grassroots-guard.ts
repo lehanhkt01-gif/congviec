@@ -13,6 +13,11 @@ export interface GuardUser {
   accountLayer?: AccountLayer | null;
   orgCode?: string | null;
   villageCode?: string | null;
+  permissions?: {
+    scope?: "ORG" | "ALL";
+    canViewAll?: boolean;
+    [key: string]: unknown;
+  } | null;
 }
 
 export interface GuardTask {
@@ -115,7 +120,8 @@ export function canViewTask(user: GuardUser, task: GuardTask): boolean {
   if (
     user.role === Role.EXECUTIVE ||
     user.role === Role.DEPUTY ||
-    user.role === Role.GUEST
+    user.role === Role.GUEST ||
+    (user.role === Role.STAFF && Boolean(user.permissions?.canViewAll))
   ) {
     return true;
   }

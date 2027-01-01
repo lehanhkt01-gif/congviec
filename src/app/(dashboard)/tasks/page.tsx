@@ -49,6 +49,17 @@ const STATUS_FILTERS: { value: "ALL" | TaskStatus; label: string }[] = [
 ];
 
 const VIEW_MODE_STORAGE_KEY = "easup_view_mode";
+const TASKS_FILTERS_STORAGE_KEY = "easup_tasks_filters";
+const VALID_PERIODS: ReportPeriod[] = [
+  "day",
+  "week",
+  "month",
+  "prev_month",
+  "year",
+  "prev_year",
+  "all",
+];
+const VALID_STATUS_FILTERS = new Set<string>(STATUS_FILTERS.map((s) => s.value));
 
 export default function TasksPage() {
   const [me, setMe] = useState<UserProfile | null>(null);
@@ -59,6 +70,8 @@ export default function TasksPage() {
   const [assigneeFilter, setAssigneeFilter] = useState<string>("ALL");
   const [staffList, setStaffList] = useState<UserProfile[]>([]);
   const [search, setSearch] = useState("");
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
+  const [expandedResults, setExpandedResults] = useState<Record<string, boolean>>({});
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,6 +109,23 @@ export default function TasksPage() {
       if (saved === "agency" || saved === "personal") {
         setMode(saved);
       }
+      const savedFiltersRaw = window.localStorage.getItem(TASKS_FILTERS_STORAGE_KEY);
+      if (savedFiltersRaw) {
+        const parsed = JSON.parse(savedFiltersRaw) as {
+          period?: string;
+          statusFilter?: string;
+          assigneeFilter?: string;
+        };
+        if (parsed.period && VALID_PERIODS.includes(parsed.period as ReportPeriod)) {
+          setPeriod(parsed.period as ReportPeriod);
+        }
+        if (parsed.statusFilter && VALID_STATUS_FILTERS.has(parsed.statusFilter)) {
+          setStatusFilter(parsed.statusFilter as "ALL" | TaskStatus);
+        }
+        if (typeof parsed.assigneeFilter === "string" && parsed.assigneeFilter.trim()) {
+          setAssigneeFilter(parsed.assigneeFilter);
+        }
+      }
     } catch {
       // Ignore storage access errors
     } finally {
@@ -132,6 +162,18 @@ export default function TasksPage() {
       // Ignore storage access errors
     }
   }
+
+  useEffect(() => {
+    if (!modeReady) return;
+    try {
+      window.localStorage.setItem(
+        TASKS_FILTERS_STORAGE_KEY,
+        JSON.stringify({ period, statusFilter, assigneeFilter })
+      );
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [modeReady, period, statusFilter, assigneeFilter]);
 
   const fetchTasks = useCallback(async () => {
     setLoading(true);
@@ -296,7 +338,10 @@ export default function TasksPage() {
             <option value="day">Hôm nay</option>
             <option value="week">Tuần này</option>
             <option value="month">Tháng này</option>
+            <option value="prev_month">Tháng trước</option>
             <option value="year">Năm nay</option>
+            <option value="prev_year">Năm trước</option>
+            <option value="all">Tất cả thời gian</option>
           </select>
         </div>
 
@@ -323,16 +368,40 @@ export default function TasksPage() {
         loading={loading}
         error={error}
         empty={!loading && !error && displayTasks.length === 0}
-        emptyTitle="Không có nhiệm vụ nào"
-        emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc kỳ báo cáo để xem các nhiệm vụ khác."
+        emptyTitle="Không có nhiệm vụ nào trong kỳ đang chọn"
+        emptyDescription={
+          period === "month"
+            ? "Đang lọc theo Tháng hiện tại. Dữ liệu các tháng trước vẫn được lưu đầy đủ trong hệ thống."
+            : "Thử thay đổi bộ lọc trạng thái hoặc chuyển kỳ báo cáo để xem các nhiệm vụ khác."
+        }
         emptyAction={
-          !isGuest ? (
-            <Link href="/tasks/new">
-              <Button variant="primary" size="sm">
-                Đăng ký nhiệm vụ mới
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {period !== "prev_month" ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setPeriod("prev_month")}
+              >
+                Xem tháng trước
               </Button>
-            </Link>
-          ) : null
+            ) : null}
+            {period !== "all" ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setPeriod("all")}
+              >
+                Xem tất cả
+              </Button>
+            ) : null}
+            {!isGuest ? (
+              <Link href="/tasks/new">
+                <Button variant="primary" size="sm">
+                  Đăng ký nhiệm vụ mới
+                </Button>
+              </Link>
+            ) : null}
+          </div>
         }
         onRetry={fetchTasks}
       >
@@ -423,9 +492,59 @@ export default function TasksPage() {
                     <h2 className="break-words text-sm font-bold text-stone-900 sm:text-base">
                       {task.title}
                     </h2>
-                    <p className="break-words text-xs text-stone-600 line-clamp-2">
-                      {task.description}
-                    </p>
+                    {task.description ? (
+                      (() => {
+                        const isDescLong =
+                          task.description.length > 140 ||
+                          task.description.includes("\n");
+                        const isDescExpanded = Boolean(
+                          expandedDescriptions[task.id]
+                        );
+                        return (
+                          <div
+                            role={isDescLong ? "button" : undefined}
+                            tabIndex={isDescLong ? 0 : undefined}
+                            aria-expanded={isDescLong ? isDescExpanded : undefined}
+                            onClick={
+                              isDescLong
+                                ? () =>
+                                    setExpandedDescriptions((prev) => ({
+                                      ...prev,
+                                      [task.id]: !prev[task.id],
+                                    }))
+                                : undefined
+                            }
+                            onKeyDown={
+                              isDescLong
+                                ? (e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      setExpandedDescriptions((prev) => ({
+                                        ...prev,
+                                        [task.id]: !prev[task.id],
+                                      }));
+                                    }
+                                  }
+                                : undefined
+                            }
+                            className={isDescLong ? "cursor-pointer select-text" : undefined}
+                          >
+                            <p
+                              className={`break-words whitespace-pre-line text-xs text-stone-600 ${
+                                isDescExpanded ? "" : "line-clamp-3"
+                              }`}
+                            >
+                              {task.description}
+                            </p>
+                            {isDescLong ? (
+                              <span className="mt-0.5 inline-block text-[11px] font-semibold text-accent hover:underline">
+                                {isDescExpanded ? "Thu gọn" : "Xem thêm"}
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })()
+                    ) : null}
                   </div>
 
                   <div className="shrink-0">
@@ -486,10 +605,62 @@ export default function TasksPage() {
                 </div>
 
                 {task.resultSummary ? (
-                  <div className="mt-2.5 rounded-lg bg-surface-warm p-2.5 text-xs text-stone-700">
-                    <span className="font-bold text-stone-900">Kết quả: </span>
-                    {task.resultSummary}
-                  </div>
+                  (() => {
+                    const isResultLong =
+                      task.resultSummary.length > 140 ||
+                      task.resultSummary.includes("\n");
+                    const isResultExpanded = Boolean(expandedResults[task.id]);
+                    return (
+                      <div
+                        role={isResultLong ? "button" : undefined}
+                        tabIndex={isResultLong ? 0 : undefined}
+                        aria-expanded={isResultLong ? isResultExpanded : undefined}
+                        onClick={
+                          isResultLong
+                            ? () =>
+                                setExpandedResults((prev) => ({
+                                  ...prev,
+                                  [task.id]: !prev[task.id],
+                                }))
+                            : undefined
+                        }
+                        onKeyDown={
+                          isResultLong
+                            ? (e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  setExpandedResults((prev) => ({
+                                    ...prev,
+                                    [task.id]: !prev[task.id],
+                                  }));
+                                }
+                              }
+                            : undefined
+                        }
+                        className={`mt-2.5 rounded-lg bg-surface-warm p-2.5 text-xs text-stone-700 ${
+                          isResultLong
+                            ? "cursor-pointer transition-colors hover:bg-stone-100"
+                            : ""
+                        }`}
+                      >
+                        <div
+                          className={`break-words whitespace-pre-line ${
+                            isResultExpanded ? "" : "line-clamp-3"
+                          }`}
+                        >
+                          <span className="font-bold text-stone-900">
+                            Kết quả:{" "}
+                          </span>
+                          {task.resultSummary}
+                        </div>
+                        {isResultLong ? (
+                          <span className="mt-1 inline-block text-[11px] font-semibold text-accent hover:underline">
+                            {isResultExpanded ? "Thu gọn" : "Xem thêm"}
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })()
                 ) : null}
 
                 {task.evidences && task.evidences.length > 0 ? (

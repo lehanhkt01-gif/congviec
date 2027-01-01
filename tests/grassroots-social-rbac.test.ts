@@ -432,6 +432,31 @@ describe("Grassroots Zero-Leak RBAC, 2-Axis Scope & Social Collaboration", () =>
       expect(canViewTask(repThon1NongDan, taskThon2PhuNu)).toBe(false);
       // Công việc cơ quan xã -> FALSE
       expect(canViewTask(repThon1NongDan, communeTask)).toBe(false);
+      // STAFF cơ quan xã có quyền canViewAll -> TRUE (được xem/thả tim/bình luận)
+      expect(
+        canViewTask(
+          {
+            id: "staff-viewer-2",
+            role: Role.STAFF,
+            accountLayer: AccountLayer.COMMUNE_AGENCY,
+            orgCode: "MTTQ",
+            permissions: { canViewAll: true },
+          },
+          communeTask
+        )
+      ).toBe(true);
+      // STAFF thường không có canViewAll -> FALSE với việc người khác
+      expect(
+        canViewTask(
+          {
+            id: "staff-normal-2",
+            role: Role.STAFF,
+            accountLayer: AccountLayer.COMMUNE_AGENCY,
+            orgCode: "MTTQ",
+          },
+          communeTask
+        )
+      ).toBe(false);
     });
 
     it("GET /api/grassroots/tasks áp dụng bộ lọc Prisma 2 trục cho VILLAGE_REP", async () => {
