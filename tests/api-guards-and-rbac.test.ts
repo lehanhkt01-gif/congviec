@@ -43,6 +43,7 @@ import { POST as submitResultHandler } from "@/app/api/tasks/[id]/result/route";
 import { POST as reviewTaskHandler } from "@/app/api/tasks/[id]/review/route";
 import { GET as exportDocxHandler } from "@/app/api/reports/docx/route";
 import { GET as exportXlsxHandler } from "@/app/api/reports/xlsx/route";
+import { buildTaskWhereScope, canViewTask, type DeputyPermissions } from "@/lib/rbac";
 
 function setSessionUser(user: {
   id: string;
@@ -50,6 +51,7 @@ function setSessionUser(user: {
   name: string;
   role: Role;
   position: string;
+  permissions?: DeputyPermissions | null;
 }) {
   mockAuth.mockResolvedValue({ user: { id: user.id } });
   mockUserFindUnique.mockImplementation(async ({ where }: { where: { id: string } }) => {
@@ -340,5 +342,60 @@ describe("API Route Guards — Time Locks, Zero-Trust RBAC & Anti-IDOR", () => {
       makeCtx("task-staff-hard")
     );
     expect(selfApproveRes.status).toBe(403);
+  });
+
+  it("(f) STAFF with canViewAll=true can view whole system without unlocking edits", async () => {
+    const staffViewer = {
+      ...staffA,
+      permissions: {
+        scope: "ALL" as const,
+        canApprove: false,
+        canExportReport: false,
+        canAssignAll: false,
+        canManageStaffTasks: false,
+        canViewAll: true,
+      },
+    };
+    setSessionUser(staffViewer);
+
+    const otherTask = {
+      id: "task-other-viewall",
+      code: "CV-2026-4001",
+      assigneeId: "user-staff-b",
+      creatorId: "user-exec",
+      approverId: null,
+      dueAt: new Date(Date.now() + 86400_000),
+      resultLockAt: new Date(Date.now() + 2 * 86400_000),
+      isDefinitionLocked: false,
+      complexity: Complexity.NORMAL,
+      status: TaskStatus.IN_PROGRESS,
+    };
+
+    expect(buildTaskWhereScope(staffA)).toEqual({
+      OR: [
+        { assigneeId: staffA.id },
+        { creatorId: staffA.id },
+        { approverId: staffA.id },
+      ],
+    });
+    expect(buildTaskWhereScope(staffViewer)).toEqual({});
+    expect(canViewTask(staffA, otherTask)).toBe(false);
+    expect(canViewTask(staffViewer, otherTask)).toBe(true);
+
+    mockTaskFindUnique.mockResolvedValue(otherTask);
+    const viewRes = await getTaskByIdHandler(
+      new NextRequest("http://localhost/api/tasks/task-other-viewall"),
+      makeCtx("task-other-viewall")
+    );
+    expect(viewRes.status).toBe(200);
+
+    const patchRes = await patchTaskByIdHandler(
+      new NextRequest("http://localhost/api/tasks/task-other-viewall", {
+        method: "PATCH",
+        body: JSON.stringify({ title: "Unauthorized edit" }),
+      }),
+      makeCtx("task-other-viewall")
+    );
+    expect(patchRes.status).toBe(403);
   });
 });

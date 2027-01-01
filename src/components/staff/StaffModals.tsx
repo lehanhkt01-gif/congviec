@@ -348,6 +348,7 @@ export function DeputyPermissionsModal({
               canExportReport: false,
               canAssignAll: false,
               canManageStaffTasks: false,
+              canViewAll: false,
             };
       setPermissions({
         ...baseDefaults,
@@ -555,6 +556,30 @@ export function DeputyPermissionsModal({
               className="h-5 w-5 shrink-0 accent-accent"
             />
           </label>
+
+          {staff && staff.role !== "DEPUTY" ? (
+            <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-lg border border-stone-200 bg-surface-card px-3.5 py-2.5 hover:bg-surface-warm">
+              <div>
+                <span className="block text-xs font-bold text-stone-900">
+                  Xem toàn hệ thống (canViewAll)
+                </span>
+                <span className="block text-[11px] text-stone-600">
+                  Cho phép xem bảng điều khiển, tiến độ và công việc toàn cơ quan tương tự Thủ trưởng / Phó Thủ trưởng
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={Boolean(permissions.canViewAll)}
+                onChange={(e) =>
+                  setPermissions((prev) => ({
+                    ...prev,
+                    canViewAll: e.target.checked,
+                  }))
+                }
+                className="h-5 w-5 shrink-0 accent-accent"
+              />
+            </label>
+          ) : null}
         </div>
 
         <div className="flex flex-col-reverse gap-2 border-t border-stone-200 pt-3 sm:flex-row sm:justify-end">

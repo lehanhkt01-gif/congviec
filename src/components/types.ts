@@ -19,7 +19,10 @@ export type ReportPeriod =
   | "day"
   | "week"
   | "month"
+  | "prev_month"
   | "year"
+  | "prev_year"
+  | "all"
   | "custom"
   | "party_15"
   | "mttq_13"
@@ -39,6 +42,7 @@ export interface DeputyPermissions {
   canExportReport: boolean;
   canAssignAll: boolean;
   canManageStaffTasks?: boolean;
+  canViewAll?: boolean;
 }
 
 export interface UserProfile {

@@ -7,6 +7,7 @@ export interface DeputyPermissions {
   canExportReport: boolean;
   canAssignAll: boolean;
   canManageStaffTasks?: boolean;
+  canViewAll?: boolean;
 }
 
 export interface SessionUser {
@@ -123,10 +124,11 @@ export function canManageUsers(user: Pick<SessionUser, "role">): boolean {
 /**
  * Anti-IDOR check for reading a single task.
  * EXECUTIVE, DEPUTY, and GUEST (read-only) can view all agency tasks;
- * STAFF can only view tasks they are assigned to, created, or approve.
+ * STAFF can only view tasks they are assigned to, created, or approve,
+ * unless explicitly granted `permissions.canViewAll`.
  */
 export function canViewTask(
-  user: Pick<SessionUser, "id" | "role">,
+  user: Pick<SessionUser, "id" | "role" | "permissions">,
   task: {
     assigneeId: string;
     creatorId: string;
@@ -136,7 +138,8 @@ export function canViewTask(
   if (
     user.role === Role.EXECUTIVE ||
     user.role === Role.DEPUTY ||
-    user.role === Role.GUEST
+    user.role === Role.GUEST ||
+    (user.role === Role.STAFF && Boolean(user.permissions?.canViewAll))
   ) {
     return true;
   }
@@ -294,12 +297,13 @@ export function canApproveTask(
  * Builds a Prisma TaskWhereInput scope for DB queries to prevent IDOR.
  */
 export function buildTaskWhereScope(
-  user: Pick<SessionUser, "id" | "role">
+  user: Pick<SessionUser, "id" | "role" | "permissions">
 ): Prisma.TaskWhereInput {
   if (
     user.role === Role.EXECUTIVE ||
     user.role === Role.DEPUTY ||
-    user.role === Role.GUEST
+    user.role === Role.GUEST ||
+    (user.role === Role.STAFF && Boolean(user.permissions?.canViewAll))
   ) {
     return {};
   }
