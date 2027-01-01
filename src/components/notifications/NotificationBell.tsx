@@ -131,9 +131,10 @@ export function NotificationBell({ isGuest = false }: NotificationBellProps) {
         throw new Error("Không thể tải thông báo.");
       }
       const data = await res.json();
-      setNotifications(
-        Array.isArray(data?.notifications) ? data.notifications : []
-      );
+      const rawList: NotificationItem[] = Array.isArray(data?.notifications)
+        ? data.notifications
+        : [];
+      setNotifications(rawList.filter((n) => !n.isRead));
       setUnreadCount(
         typeof data?.unreadCount === "number" ? data.unreadCount : 0
       );
@@ -195,9 +196,7 @@ export function NotificationBell({ isGuest = false }: NotificationBellProps) {
 
   async function handleNotificationClick(item: NotificationItem) {
     if (!item.isRead) {
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
-      );
+      setNotifications((prev) => prev.filter((n) => n.id !== item.id));
       setUnreadCount((prev) => Math.max(0, prev - 1));
       fetch(`/api/notifications/${item.id}/read`, {
         method: "PATCH",
@@ -234,7 +233,7 @@ export function NotificationBell({ isGuest = false }: NotificationBellProps) {
         method: "PATCH",
       });
       if (res.ok) {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+        setNotifications([]);
         setUnreadCount(0);
       }
     } finally {
@@ -306,11 +305,10 @@ export function NotificationBell({ isGuest = false }: NotificationBellProps) {
           <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
             <Bell className="mb-2 h-7 w-7 text-stone-300" aria-hidden="true" />
             <p className="text-xs font-semibold text-stone-800">
-              Chưa có thông báo nào
+              Không có thông báo chưa đọc
             </p>
             <p className="mt-0.5 text-[11px] text-stone-500">
-              Khi có việc mới, bình luận hoặc @nhắc tên, thông báo sẽ hiện tại
-              đây.
+              Các thông báo đã đọc sẽ tự động ẩn đi.
             </p>
           </div>
         ) : (

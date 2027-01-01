@@ -9,7 +9,7 @@ export async function GET() {
 
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({
-        where: { recipientId: user.id },
+        where: { recipientId: user.id, isRead: false },
         include: {
           actor: {
             select: {

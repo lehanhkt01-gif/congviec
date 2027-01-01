@@ -7,7 +7,6 @@ import {
   BellRing,
   CheckCircle2,
   Loader2,
-  Send,
   Smartphone,
 } from "lucide-react";
 
@@ -53,7 +52,6 @@ export function PushNotificationToggle({
 
   const [subscribed, setSubscribed] = useState(false);
   const [toggling, setToggling] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
 
   const syncState = useCallback(async () => {
@@ -132,7 +130,7 @@ export function PushNotificationToggle({
     return null;
   }
 
-  const busy = initializing || toggling || testing;
+  const busy = initializing || toggling;
   const needsIosInstall = isIos && !isStandalone;
   const isDenied = supported && permission === "denied";
   const toggleDisabled =
@@ -268,45 +266,6 @@ export function PushNotificationToggle({
     }
   }
 
-  async function handleTestPush() {
-    if (!subscribed || busy) return;
-    setTesting(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/push/test", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        sent?: number;
-        failed?: number;
-        error?: string;
-        message?: string;
-      };
-      if (!res.ok || !data?.ok) {
-        throw new Error(
-          data?.error || data?.message || "Gửi thử thông báo thất bại."
-        );
-      }
-      setFeedback({
-        tone: "success",
-        text:
-          data.message ||
-          `Đã gửi thông báo thử nghiệm${
-            typeof data.sent === "number" ? ` (${data.sent} thiết bị)` : ""
-          }.`,
-      });
-    } catch (err) {
-      setFeedback({
-        tone: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Không thể gửi thử thông báo.",
-      });
-    } finally {
-      setTesting(false);
-    }
-  }
-
   let statusText = "Đang kiểm tra...";
   if (!initializing) {
     if (!supported) {
@@ -377,25 +336,6 @@ export function PushNotificationToggle({
             />
           </button>
         </div>
-
-        {/* Actions */}
-        {subscribed ? (
-          <div className="mt-2.5 flex items-center justify-end border-t border-stone-100 pt-2">
-            <button
-              type="button"
-              onClick={handleTestPush}
-              disabled={busy}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-soft px-3 text-xs font-bold text-accent transition-colors hover:bg-accent hover:text-white active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {testing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>{testing ? "Đang gửi..." : "Gửi thử thông báo"}</span>
-            </button>
-          </div>
-        ) : null}
 
         {/* iOS Safari Install Guide */}
         {needsIosInstall ? (
